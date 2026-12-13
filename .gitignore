@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Rust
+/target/
+**/target/
+
+# Large upstream model weights
+/assets/upstream-models/*
+!/assets/upstream-models/.gitkeep
+!/assets/upstream-models/wavlm_large_cfg.pt
+
+# Large ONNX graphs
+/assets/onnx/*.onnx
+
+# Reports: retain root JSON reports and canonical goldens
+/reports/*
+!/reports/*.json
+!/reports/streaming_v1/
+!/reports/streaming_v1/**
+
+# Duplicate golden runs
+/reports/streaming_v1_post_wavlm/
+
+# Synthetic fixtures
+/tests/fixtures/*
+!/tests/fixtures/
+!/tests/fixtures/*.wav
+
+# OS/editor temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

@@ -1,0 +1,1161 @@
+{
+  "assets_verified": [
+    {
+      "actual_sha256": "9a372c1b7178f564a15da1cd36901d7d0c9081a2fabf53cb6cc0d971deca4928",
+      "actual_size": 246275643,
+      "expected_sha256": "9a372c1b7178f564a15da1cd36901d7d0c9081a2fabf53cb6cc0d971deca4928",
+      "expected_size": 246275643,
+      "key": "fastu2pp_160ms",
+      "path": "D:\\ExVoice Development\\ExVc1\\assets\\upstream-models\\fastu2pp_160ms.pt",
+      "status": "ok"
+    },
+    {
+      "actual_sha256": "04ea21a4fb55400469e6004ae842c3e7f059f759e92946fb95123418cad5d818",
+      "actual_size": 70839448,
+      "expected_sha256": "04ea21a4fb55400469e6004ae842c3e7f059f759e92946fb95123418cad5d818",
+      "expected_size": 70839448,
+      "key": "vc_120ms",
+      "path": "D:\\ExVoice Development\\ExVc1\\assets\\upstream-models\\meanvc2_120ms_40ms.safetensors",
+      "status": "ok"
+    },
+    {
+      "actual_sha256": "df1f2ba9f7ac35c96832579421ee1ed913a68c3a1d2f8a6536739f902f194a93",
+      "actual_size": 33223674,
+      "expected_sha256": "df1f2ba9f7ac35c96832579421ee1ed913a68c3a1d2f8a6536739f902f194a93",
+      "expected_size": 33223674,
+      "key": "vocos",
+      "path": "D:\\ExVoice Development\\ExVc1\\assets\\upstream-models\\vocos.pt",
+      "status": "ok"
+    }
+  ],
+  "environment": {
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "logical_cpus": 16,
+    "machine": "AMD64",
+    "packages": {
+      "einops": "0.8.2",
+      "numpy": "2.0.2",
+      "onnx": "1.23.2",
+      "onnxruntime": "1.32.0",
+      "s3prl": "0.4.18",
+      "safetensors": "0.8.0",
+      "soundfile": "0.14.0",
+      "torch": "2.5.1+cu121",
+      "torchaudio": "2.5.1+cu121",
+      "x-transformers": "2.34.5"
+    },
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.18",
+    "torch_runtime_threads": 1
+  },
+  "files": {
+    "asr/att_in.npy": {
+      "dtype": "float32",
+      "sha256": "13f5c37b90fd2ff0b290575f1f49ae82522fbac7c27fc270f627f62c87706cb9",
+      "shape": [
+        12,
+        6,
+        4,
+        8,
+        128
+      ],
+      "size": 1179776
+    },
+    "asr/att_out.npy": {
+      "dtype": "float32",
+      "sha256": "a8363d893112b4453c0f3d3429d538b5977f33058786bae1cae78e8b89a4e5e7",
+      "shape": [
+        12,
+        6,
+        4,
+        8,
+        128
+      ],
+      "size": 1179776
+    },
+    "asr/bn.npy": {
+      "dtype": "float32",
+      "sha256": "1b20c494d96888eaed0d3ddaaca4f7be8c18e37d6bd50bb826aed405b6b392ac",
+      "shape": [
+        12,
+        1,
+        4,
+        256
+      ],
+      "size": 49280
+    },
+    "asr/cnn_in.npy": {
+      "dtype": "float32",
+      "sha256": "8520d0bad5ec321724eb8e13bbbde9d8a7868e81f63deb870e8bbd9782862425",
+      "shape": [
+        12,
+        6,
+        1,
+        256,
+        8
+      ],
+      "size": 589952
+    },
+    "asr/cnn_out.npy": {
+      "dtype": "float32",
+      "sha256": "93718771b2c10394f6904409af187c108d4c239a7664de081cfc66713a245edf",
+      "shape": [
+        12,
+        6,
+        1,
+        256,
+        8
+      ],
+      "size": 589952
+    },
+    "asr/fb.npy": {
+      "dtype": "float32",
+      "sha256": "b4b70b61d2aa0b5899d4ab76b69fb238454c5e997fefac68bfde5fb1ead12e2f",
+      "shape": [
+        12,
+        1,
+        19,
+        80
+      ],
+      "size": 73088
+    },
+    "asr/offset.npy": {
+      "dtype": "int64",
+      "sha256": "eacf909e3e525c1524ae7677aaf49fb868ae68c29d9a5be319f18f4997e8fc6d",
+      "shape": [
+        12,
+        1
+      ],
+      "size": 224
+    },
+    "asr/req.npy": {
+      "dtype": "int64",
+      "sha256": "45afab9be8d70b5a8469896eba8b0d67434965aa7dcf0fff8338ac72b62f9849",
+      "shape": [
+        12,
+        1
+      ],
+      "size": 224
+    },
+    "bn_up/call_0001.npy": {
+      "dtype": "float32",
+      "sha256": "23d8fc53ea3df52899ec5eb84a88e8ae73bb5daace6e447fdece94de77e31c81",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0002.npy": {
+      "dtype": "float32",
+      "sha256": "048aabab8df20828a4f83069fa62f4f9e4e7a971cbd076497670ce7ab2c5ad94",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0003.npy": {
+      "dtype": "float32",
+      "sha256": "d2bd46eb9324d329ec4cbed745014d6ab5a364c354f5ce9ee7d59fef2fc00954",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0004.npy": {
+      "dtype": "float32",
+      "sha256": "eae6514e108a84d87609edadd0ce9052069ebdc94c37a19438b19f28e1915437",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0005.npy": {
+      "dtype": "float32",
+      "sha256": "2a3bf2ace656d2a6fa1485acebbe0011d928abcbc1261e98d7498997a898860b",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0006.npy": {
+      "dtype": "float32",
+      "sha256": "a651fbe90405251723d1128b6a768780a638295d83f5433e9bea3c2f9d0f46f6",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0007.npy": {
+      "dtype": "float32",
+      "sha256": "df82016c1a56cccfd3926a0bae406227a88f73056131ab99c3cb94122d9e13de",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0008.npy": {
+      "dtype": "float32",
+      "sha256": "b15b71247a1a75113f53f63ff1bf3df6f87c6bcae8f97c9745491b75f239997d",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0009.npy": {
+      "dtype": "float32",
+      "sha256": "49ac196d2c559558a58239ec767a278fc3a4d8f63b6abe3a9f7f8eaf699c48c7",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0010.npy": {
+      "dtype": "float32",
+      "sha256": "9ad78cb8a6cc368df4fdec312f212fb0a2b554842eef7e07e0e2d7396549eccf",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0011.npy": {
+      "dtype": "float32",
+      "sha256": "b5d881a5c1ff6185c06b9e124e466a3dc5b0352256c2b4cf2e685932488962a4",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "bn_up/call_0012.npy": {
+      "dtype": "float32",
+      "sha256": "383cbb9340d1cdff5dfddb34a918711794c2b64d70e7095d4c841ee707d17d19",
+      "shape": [
+        1,
+        16,
+        256
+      ],
+      "size": 16512
+    },
+    "dit/cond.npy": {
+      "dtype": "float32",
+      "sha256": "aec036f0a20d058beecaf00383f6fd0f4e7a015264a943bb81fb81e4c0bc8921",
+      "shape": [
+        32,
+        1,
+        16,
+        256
+      ],
+      "size": 524416
+    },
+    "dit/offset.npy": {
+      "dtype": "int64",
+      "sha256": "dfd438f6d19c844555577d61cda5cf736ec76d118e85091db515223032a6cf4d",
+      "shape": [
+        32
+      ],
+      "size": 384
+    },
+    "dit/r.npy": {
+      "dtype": "float32",
+      "sha256": "fe858c4c77fc5803f743495224d3fd4c2f66fbb834c9f17a36a25a07df53147f",
+      "shape": [
+        32
+      ],
+      "size": 256
+    },
+    "dit/t.npy": {
+      "dtype": "float32",
+      "sha256": "3cb4e9b06aa1ae0370a73422e9be749bf0bfb42151414df33cb9e271840c474a",
+      "shape": [
+        32
+      ],
+      "size": 256
+    },
+    "dit/velocity.npy": {
+      "dtype": "float32",
+      "sha256": "841b39da379908c654540dc6d1a2b2bc2405e7bde8cf30e2b0967d9f90cfdda9",
+      "shape": [
+        32,
+        1,
+        16,
+        80
+      ],
+      "size": 163968
+    },
+    "dit/x.npy": {
+      "dtype": "float32",
+      "sha256": "cc2e096e4427fda311b4a3782d8ed20ce351c1950e891992dfd9a010f78363a7",
+      "shape": [
+        32,
+        1,
+        16,
+        80
+      ],
+      "size": 163968
+    },
+    "fbank/call_0000.npy": {
+      "dtype": "float32",
+      "sha256": "e776caf6a0b77b69c9677d04d101437e39d6888f72de7f28aeeaa7fe236cdc00",
+      "shape": [
+        14,
+        80
+      ],
+      "size": 4608
+    },
+    "fbank/call_0001.npy": {
+      "dtype": "float32",
+      "sha256": "6ac232efc37f3b22712330bc19261f7f06a85ef0618f34e1d0bb4f4d0f79025d",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0002.npy": {
+      "dtype": "float32",
+      "sha256": "38a16035557de14fa4f56785307afcbdfda6c378dfc9c9c95875ebbd6877f04f",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0003.npy": {
+      "dtype": "float32",
+      "sha256": "a88a07e4c250bf53c88ecddb0579f6c367de7fe7a284f35ba337560ddfcde22a",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0004.npy": {
+      "dtype": "float32",
+      "sha256": "193e07c17855ddd92326d8a4f3f5767451ae761f982b6d8be758f241c12914e0",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0005.npy": {
+      "dtype": "float32",
+      "sha256": "fd064e21eae33859ed31edcffae13bbac98c7611a8049a48d150d02d2a468b8a",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0006.npy": {
+      "dtype": "float32",
+      "sha256": "9ed455e2f02b5aeb21e8b381f9e6bc489c4c4a8a71186912dfe184c1229abd37",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0007.npy": {
+      "dtype": "float32",
+      "sha256": "8e2c9a74345013594fe5eb3162915d386c6153ece9faf2f65bb17c28e52a868a",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0008.npy": {
+      "dtype": "float32",
+      "sha256": "eac40897376ca5d82aaee813efcbd0028d453e816bfd418f71b7e07c1c9aafe8",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0009.npy": {
+      "dtype": "float32",
+      "sha256": "8c3a3e824f1e4eaff3960ecf70b850c7f7630bd6dd6617f89d08822998bc0301",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0010.npy": {
+      "dtype": "float32",
+      "sha256": "7babe6c845ad0691d03639657f7e4f8c789e8107115b00921e7ffaefae1266f4",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0011.npy": {
+      "dtype": "float32",
+      "sha256": "3cb7711e318b4d5a3148fcffb3b3b361c1b72421634bc3ff3aa6e523253ceec7",
+      "shape": [
+        16,
+        80
+      ],
+      "size": 5248
+    },
+    "fbank/call_0012.npy": {
+      "dtype": "float32",
+      "sha256": "865b96ed49d6f8d1e2f85782e69874493a46d4396c70ff582389a8275a725810",
+      "shape": [
+        8,
+        80
+      ],
+      "size": 2688
+    },
+    "gtm/gtm_0.npy": {
+      "dtype": "float32",
+      "sha256": "36b14e8667be5d3d5b80b9e30b2f84157f3324d64e355c64c5b7e73849a15b39",
+      "shape": [
+        1,
+        32,
+        256
+      ],
+      "size": 32896
+    },
+    "gtm/gtm_1.npy": {
+      "dtype": "float32",
+      "sha256": "c20d8dbd0fe1a2e086b6cc028a276beb37805bf1c71a0c29a42320903c7fb4c2",
+      "shape": [
+        1,
+        32,
+        256
+      ],
+      "size": 32896
+    },
+    "mel/chunk_0000.npy": {
+      "dtype": "float32",
+      "sha256": "e5192d2ccbe6e6626ede369ce63a942dce8085662dc7424c9a7363f4a5beaf91",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0001.npy": {
+      "dtype": "float32",
+      "sha256": "06ba6d9c8f4aea9ed9f19305745fc0d5b1be54ee22c917ca218899ca5acf29ea",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0002.npy": {
+      "dtype": "float32",
+      "sha256": "deb3c6dd89c4659905504abf6b58fd8513d89ff5d6315e2c5c1a3bccb5d4e59a",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0003.npy": {
+      "dtype": "float32",
+      "sha256": "3814aabbe266f4d78ba141d21a42dfd8c047eeac308bb337e3fe2b05a9ed5868",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0004.npy": {
+      "dtype": "float32",
+      "sha256": "a479abf0ebf77ce3115bac89964e86617ce21dec1065a2eb5e4831b1287eff43",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0005.npy": {
+      "dtype": "float32",
+      "sha256": "6185178625df89d77038c1120ead3cc1e4c9e6a227c7168f9852024d69fefdef",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0006.npy": {
+      "dtype": "float32",
+      "sha256": "cfaf8aa8ed8a4db1c75f4c97c32f746a12b4c4bbeda8a536497312374a672b73",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0007.npy": {
+      "dtype": "float32",
+      "sha256": "6e6c01531cf1b3a80850dfa5025e9bea4b741152634cdfeb32e5d2606a536fd0",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0008.npy": {
+      "dtype": "float32",
+      "sha256": "95dfb5141fa7241980de69a9600194e1c37ec347ef33696ec91ced5eff09b173",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0009.npy": {
+      "dtype": "float32",
+      "sha256": "f072978d3340c8a99655a15e016a3c733095dea246c9654dff18ecf1e59b6ada",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0010.npy": {
+      "dtype": "float32",
+      "sha256": "8dd21ad853ce5301784ba92ae2f3efe31217581b11b16c8c83aa623369b9b737",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0011.npy": {
+      "dtype": "float32",
+      "sha256": "81fbfdedb2455fb3fb2c5d9e8254d92a2e6315c96362b24541cfc9dd15a7ac3a",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0012.npy": {
+      "dtype": "float32",
+      "sha256": "92bc6bdb9605a29877ed4c40bed705eb0c2e527c744a6155ac913e9ad257436e",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0013.npy": {
+      "dtype": "float32",
+      "sha256": "728a0a08efd3a509e1e18d82ab0775b00388480497a5fee07240376e2a2ddfcd",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0014.npy": {
+      "dtype": "float32",
+      "sha256": "96a3a20cd170bbcf140ceea78a547ef4bda30ad5668ec5d2c7cfc88921fa8fa3",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "mel/chunk_0015.npy": {
+      "dtype": "float32",
+      "sha256": "8a43fd9296f26cf9bd97bd6491c870df46d278a35b0b87857367653ef0b42440",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "noise.npy": {
+      "dtype": "float32",
+      "sha256": "9353995196de830944c0a1f8604144747e45fbe7b34b6f99eead6537fa183c71",
+      "shape": [
+        16,
+        16,
+        80
+      ],
+      "size": 82048
+    },
+    "output.wav": {
+      "dtype": "pcm16_or_float_wav",
+      "sha256": "4fc0d9c7629dce3ec88f908acd7622d176945ec0702e5283c73148d3ddf80588",
+      "shape": null,
+      "size": 61164
+    },
+    "spk_embedding.npy": {
+      "dtype": "float32",
+      "sha256": "7e9b0253ffc8f6dfae9059d57c71f4fba11be882b6e26b311e25b18d18abe204",
+      "shape": [
+        1,
+        256
+      ],
+      "size": 1152
+    },
+    "vocoder/call_0000_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "55c4984f7bd01aa337441b41726282fa19d5d0b5ccd0adb73d5d2eb5c6df35ee",
+      "shape": [
+        1,
+        80,
+        12
+      ],
+      "size": 3968
+    },
+    "vocoder/call_0000_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "954fca97dd9b7552a1c51eead718a5319acbe9929737b0aa67a72c5108b9a304",
+      "shape": [
+        1,
+        1760
+      ],
+      "size": 7168
+    },
+    "vocoder/call_0001_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "7a273dfd612d2cca94bd6244b3f85323308585fbe357f58b44db455adea32c51",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0001_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "93f747ffec52cfb30fa567d085573cc9d97fec63573e884fdf9aac9adcd12aba",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0002_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "729400c2aa391a8dfdb9f4171ef12535be2cb510bef31e0be5d3cf667c410628",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0002_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "96ef5417c5b2e9af1e0fd64098b38e9f92e9d4483d0c78f7b8745911dd16dabc",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0003_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "6ff5f06998ec0f41465a2b7a3daaba97ec393e37af0287f6983d490147df0b88",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0003_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "178f646a1c39effa1a159e6649a0f9d9e2c999cadea7ec01dbf3ad3bad3cbea3",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0004_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "f4090d58a2e39bb3bb872a89eb9a564fb4dfa9df848b373093e300db4b3346c9",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0004_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "07a3a798eb6bc52a73e70426d6fddfc8eb6afb323b31105bc6e6480d7e573a49",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0005_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "b9207732f9ce5591b733cd52b2797f4e8bf93139e682e8030be7fb7f3491ce60",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0005_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "234b46c1bfabecc9a28f996fa421eed6df01c91f428c740fb2946ed0b1bf590d",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0006_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "a749ae04ac4aa8ebe88a537c287550d24627b769ca0e5307a8a029679db40e83",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0006_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "65fa3ea23cd74488b8a5933b44c39caa1f326e2ae2521b3b09e6a702d73c3b7c",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0007_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "7b6a79176285251a142848d19b7c0a04b89f6f0f8154b0f3bf222d1a65993aee",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0007_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "b8963147093c1745bf803b0cb26d3a3d3f0e3bdfe6814baf39e4f25ba34ed8cc",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0008_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "a918b69a16bf3951d10343681f443977aa96ca4df22b6e90fcacc4f704a3b05c",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0008_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "2106549defd44a24e2386e450173ac22e9871b67b1c9257b67331a025e03efa1",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0009_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "819652a9cda60411b31f3453977fc3e814d570f24a970627bb0f9880cfe6abaf",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0009_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "895626e6fb6fc898709777ac537fd568fb5e1982eeb87d8a0a275ec3dfebd9ac",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0010_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "14dce79fc54f2b2b78af9c5aa5c09896e6d3345741d310298a2975e1f62d4ae7",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0010_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "1bbb5ed40c16f48e8025cab174a12d14dd5381b187c5924ee1bee51a50854381",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0011_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "3f20ed2ab5c28a379d3f668ba166208beb5d5bec851b4ee3cd2048731e5b7f3a",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0011_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "50b2c02b32bec218c29eb40de15f2f57f91f5e358271138d562607d0ae3fce5e",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0012_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "f763d5340ecfde487b49686c97584577560a40f643ad1e6fdcfa9e773510e2ab",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0012_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "5502bfb564c48ab18940b0a755a66d8613dbaad77abbdeaad01611b8cf02ad7d",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0013_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "49688f4a3ccd6d5f5cd4f5f701f2df42cc447d3d59c0e58e383a8a5ca2471616",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0013_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "11ac75dd6514c426cdf2a0dd8ab0274ce5d91e0be1681b7fa4cca0af129497fe",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0014_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "94b96029d5f76e476a3145667346a40b9102e2c3398f5b969e410cafc02605ae",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0014_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "6ea2137e5e901acf1875a850f365aab7dbf58b87439627b56a542e627f51bd15",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "vocoder/call_0015_mel_in.npy": {
+      "dtype": "float32",
+      "sha256": "b9b151408ed8fcac88818c14d3cd4dad2a38d30f614eb34a349bd8d4aa1219e5",
+      "shape": [
+        1,
+        80,
+        14
+      ],
+      "size": 4608
+    },
+    "vocoder/call_0015_wav_out.npy": {
+      "dtype": "float32",
+      "sha256": "756ddbe3dba0afa17d9b386cf23ea8728335d64f6b6dae32d40a809f882e7cbd",
+      "shape": [
+        1,
+        2080
+      ],
+      "size": 8448
+    },
+    "wav_chunks/chunk_0000.npy": {
+      "dtype": "float32",
+      "sha256": "360a420df9f1b12ee39029992d2e435c383a4087e7e409587c76a1fd8927290a",
+      "shape": [
+        1600
+      ],
+      "size": 6528
+    },
+    "wav_chunks/chunk_0001.npy": {
+      "dtype": "float32",
+      "sha256": "cfe2521c2bb22856a8799e1127197fe36a24afc79c0851f93f028eede15ed0b4",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0002.npy": {
+      "dtype": "float32",
+      "sha256": "5dae152896917dfc320ce52a4b473387b588c1c42a0c37e7562cd27c3666cd47",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0003.npy": {
+      "dtype": "float32",
+      "sha256": "60be28fd54b0841eeddfe0cc4e9b032010d34334f7bb911ee7b77c04324e6cbd",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0004.npy": {
+      "dtype": "float32",
+      "sha256": "6a756a501920185286e1eb9d790369add9122103c5e2aa930cedba1ab226bfe1",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0005.npy": {
+      "dtype": "float32",
+      "sha256": "a312ff5e313b85b452efc3bb37be41c2b2116b4b0833dc91d953b059e666e085",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0006.npy": {
+      "dtype": "float32",
+      "sha256": "d6bed8abbad4928a9b23dc4f1e11b8a1724dad9545e01b402ff33eae8f70d50e",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0007.npy": {
+      "dtype": "float32",
+      "sha256": "5e0c6fa651923b8a8ca92de893c94abedeff800733f9ee7113e42331bd54ecb1",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0008.npy": {
+      "dtype": "float32",
+      "sha256": "d57c0629eb942fec96b619c5a46d5d0ece4db1a233c3ae0f9d6ba3ebeaba7f0a",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0009.npy": {
+      "dtype": "float32",
+      "sha256": "972450ab9ec7e3508c2511fcde071ae3d4c8e9fd141704b84c5f45e1254a2c17",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0010.npy": {
+      "dtype": "float32",
+      "sha256": "ce762b91b804399528cdffa22fa0a7fb4a35219073f1016c2b593e2144d8b566",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0011.npy": {
+      "dtype": "float32",
+      "sha256": "48a4553d2336db85a10b9049c8ad9149252ce3a518c528947990ef2dc577b52c",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0012.npy": {
+      "dtype": "float32",
+      "sha256": "182a84377516e328c1579d2178e1b98625fbb0bd3c9bdb73f87a2fe1f6bc07b4",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0013.npy": {
+      "dtype": "float32",
+      "sha256": "46887d6c0a169b489a27c77f84cc3ad318aea9b5fbc541c144ad0104d4cc9768",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0014.npy": {
+      "dtype": "float32",
+      "sha256": "b7c73a20b99a95f54703afa1e4143352dcebc043d8b5e8c96a169debb634bce2",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    },
+    "wav_chunks/chunk_0015.npy": {
+      "dtype": "float32",
+      "sha256": "34a272511fa950c799a36ac590a697b7a4f27c2373a070c9ac5eaf2473096091",
+      "shape": [
+        1920
+      ],
+      "size": 7808
+    }
+  },
+  "input": {
+    "file": "tests\\fixtures\\synthetic_source.wav",
+    "samples": 32000,
+    "sha256": "1885fa1c8222989078a389416f47170a015af674b5b8d38480c38cfa7bdb4dd2"
+  },
+  "load_state_dict_reports": [
+    {
+      "missing_count": 2,
+      "missing_keys_first_30": [
+        "cache_embed.weight",
+        "cache_embed.bias"
+      ],
+      "module": "DiT",
+      "strict": false,
+      "unexpected_count": 0,
+      "unexpected_keys_first_30": []
+    }
+  ],
+  "model_identity": "single ExVc1 identity; preset = runtime execution configuration",
+  "preset": "120ms",
+  "profile": "streaming_v1",
+  "profile_note": "primary parity target: upstream runtime/run_rt.py (streaming). Distinct from offline_unseeded_v0 (benchmarks/).",
+  "self_checks": {
+    "dit_calls": 32,
+    "fbank_grid_max_abs_diff_over_common_frames": 9.5367431640625e-07,
+    "input_samples": 32000,
+    "max_kv_in_frames_seen": 36,
+    "offsets_seen_min_max": [
+      0,
+      180
+    ],
+    "output_finite": true,
+    "output_sample_rate": 16000,
+    "output_samples": 30560,
+    "streamed_fbank_frames": 198,
+    "whole_utterance_fbank_frames": 198
+  },
+  "settings": {
+    "device": "cpu",
+    "dump_kv": false,
+    "noise": {
+      "generator": "numpy PCG64 standard_normal float32",
+      "seed": 42
+    },
+    "ode_steps_from_upstream_source": 2,
+    "seed_passed_to_process_file": 42,
+    "torch_threads": 1
+  },
+  "speaker_source": {
+    "caveat": "not derived from any voice; out-of-distribution for the model; smoke fixture only",
+    "kind": "synthetic_gaussian",
+    "seed": 1
+  },
+  "upstream": {
+    "documented_commit": "13acf84c1bf135ea5edad9c245b345289b06b33e",
+    "extracted_constants": {
+      "asr_offset_reset_threshold": [
+        2,
+        4000
+      ],
+      "ode_steps": 2,
+      "preset_120ms": {
+        "asr_offset_init": 8,
+        "asr_offset_step": 4,
+        "bn_stride": 16,
+        "bn_window": 19,
+        "required_cache_size": 8
+      },
+      "preset_40ms": {
+        "asr_offset_init": 4,
+        "asr_offset_step": 2,
+        "bn_stride": 8,
+        "bn_window": 11,
+        "required_cache_size": 4
+      },
+      "vc_offset_reset_threshold": [
+        4000
+      ]
+    },
+    "tree_digest_after": {
+      "digest": "cf2a5e3ad50034a44f368831790fa5368465a577944164159f229c1de44a5451",
+      "file_count": 42
+    },
+    "tree_digest_before": {
+      "digest": "cf2a5e3ad50034a44f368831790fa5368465a577944164159f229c1de44a5451",
+      "file_count": 42
+    },
+    "unchanged": true
+  }
+}

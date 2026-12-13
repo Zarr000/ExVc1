@@ -1,0 +1,272 @@
+{
+  "ab_embedding": {
+    "cosine_reconstructed_vs_original": 0.6798104643821716,
+    "max_abs_diff": 0.3674900233745575,
+    "note": "sensitivity only; does not establish which config is correct",
+    "wav": "tests\\fixtures\\authorized_synthetic_reference.wav"
+  },
+  "cfg_diff": {
+    "equal": false,
+    "fields_only_in_original": [],
+    "fields_only_in_reconstructed": [],
+    "fields_with_different_values": {
+      "extractor_mode": {
+        "original": "layer_norm",
+        "reconstructed": "default",
+        "structural": true
+      },
+      "feature_grad_mult": {
+        "original": 1.0,
+        "reconstructed": 0.0,
+        "structural": false
+      },
+      "mask_prob": {
+        "original": 0.8,
+        "reconstructed": 0.0,
+        "structural": false
+      },
+      "normalize": {
+        "original": true,
+        "reconstructed": false,
+        "structural": false
+      }
+    }
+  },
+  "finetune_ckpt_embeds_cfg": false,
+  "finetune_ckpt_sha256": "51f07e3b94d9e0262a6a675ef5a087be3dd09e8c62e9d886827f44f82fe7f94b",
+  "original_cfg": {
+    "activation_dropout": 0.0,
+    "activation_fn": "gelu",
+    "attention_dropout": 0.0,
+    "conv_bias": false,
+    "conv_feature_layers": "[(512,10,5)] + [(512,3,2)] * 4 + [(512,2,2)] * 2",
+    "conv_pos": 128,
+    "conv_pos_groups": 16,
+    "dropout": 0.0,
+    "dropout_features": 0.0,
+    "dropout_input": 0.0,
+    "encoder_attention_heads": 16,
+    "encoder_embed_dim": 1024,
+    "encoder_ffn_embed_dim": 4096,
+    "encoder_layerdrop": 0.0,
+    "encoder_layers": 24,
+    "extractor_mode": "layer_norm",
+    "feature_grad_mult": 1.0,
+    "gru_rel_pos": true,
+    "layer_norm_first": true,
+    "mask_channel_length": 10,
+    "mask_channel_min_space": 1,
+    "mask_channel_other": 0.0,
+    "mask_channel_prob": 0.0,
+    "mask_channel_selection": "static",
+    "mask_length": 10,
+    "mask_min_space": 1,
+    "mask_other": 0.0,
+    "mask_prob": 0.8,
+    "mask_selection": "static",
+    "max_distance": 800,
+    "no_mask_channel_overlap": false,
+    "no_mask_overlap": false,
+    "normalize": true,
+    "num_buckets": 320,
+    "relative_position_embedding": true
+  },
+  "original_checkpoint_sha256": "6fb4b3c3e6aa567f0a997b30855859cb81528ee8078802af439f7b2da0bf100f",
+  "reconstructed_cfg": {
+    "activation_dropout": 0.0,
+    "activation_fn": "gelu",
+    "attention_dropout": 0.0,
+    "conv_bias": false,
+    "conv_feature_layers": "[(512,10,5)] + [(512,3,2)] * 4 + [(512,2,2)] * 2",
+    "conv_pos": 128,
+    "conv_pos_groups": 16,
+    "dropout": 0.0,
+    "dropout_features": 0.0,
+    "dropout_input": 0.0,
+    "encoder_attention_heads": 16,
+    "encoder_embed_dim": 1024,
+    "encoder_ffn_embed_dim": 4096,
+    "encoder_layerdrop": 0.0,
+    "encoder_layers": 24,
+    "extractor_mode": "default",
+    "feature_grad_mult": 0.0,
+    "gru_rel_pos": true,
+    "layer_norm_first": true,
+    "mask_channel_length": 10,
+    "mask_channel_min_space": 1,
+    "mask_channel_other": 0,
+    "mask_channel_prob": 0.0,
+    "mask_channel_selection": "static",
+    "mask_length": 10,
+    "mask_min_space": 1,
+    "mask_other": 0,
+    "mask_prob": 0.0,
+    "mask_selection": "static",
+    "max_distance": 800,
+    "no_mask_channel_overlap": false,
+    "no_mask_overlap": false,
+    "normalize": false,
+    "num_buckets": 320,
+    "relative_position_embedding": true
+  },
+  "reconstructed_cfg_path": "D:\\ExVoice Development\\ExVc1\\assets\\upstream-models\\wavlm_large_cfg.pt",
+  "reconstructed_cfg_sha256": "ed15677754276446564788c48060a6ecccfaa6286a06ebccf50850fe2d95c1b4",
+  "s3prl_forward_excerpt": [
+    "        if self.cfg.normalize:",
+    "            wavs = [F.layer_norm(wav, wav.shape) for wav in wavs]",
+    "        padded_wav = pad_sequence(wavs, batch_first=True)"
+  ],
+  "strict_false_load_reports": {
+    "original": {
+      "cfg_path": "reports\\wavlm_cfg_scratch\\original_cfg.pt",
+      "missing_count": 0,
+      "missing_keys_first_30": [],
+      "unexpected_count": 1,
+      "unexpected_keys_first_30": [
+        "loss_calculator.projection.weight"
+      ]
+    },
+    "reconstructed": {
+      "cfg_path": "D:\\ExVoice Development\\ExVc1\\assets\\upstream-models\\wavlm_large_cfg.pt",
+      "missing_count": 2,
+      "missing_keys_first_30": [
+        "feature_extract.model.feature_extractor.conv_layers.0.2.weight",
+        "feature_extract.model.feature_extractor.conv_layers.0.2.bias"
+      ],
+      "unexpected_count": 15,
+      "unexpected_keys_first_30": [
+        "loss_calculator.projection.weight",
+        "feature_extract.model.feature_extractor.conv_layers.0.2.1.weight",
+        "feature_extract.model.feature_extractor.conv_layers.0.2.1.bias",
+        "feature_extract.model.feature_extractor.conv_layers.1.2.1.weight",
+        "feature_extract.model.feature_extractor.conv_layers.1.2.1.bias",
+        "feature_extract.model.feature_extractor.conv_layers.2.2.1.weight",
+        "feature_extract.model.feature_extractor.conv_layers.2.2.1.bias",
+        "feature_extract.model.feature_extractor.conv_layers.3.2.1.weight",
+        "feature_extract.model.feature_extractor.conv_layers.3.2.1.bias",
+        "feature_extract.model.feature_extractor.conv_layers.4.2.1.weight",
+        "feature_extract.model.feature_extractor.conv_layers.4.2.1.bias",
+        "feature_extract.model.feature_extractor.conv_layers.5.2.1.weight",
+        "feature_extract.model.feature_extractor.conv_layers.5.2.1.bias",
+        "feature_extract.model.feature_extractor.conv_layers.6.2.1.weight",
+        "feature_extract.model.feature_extractor.conv_layers.6.2.1.bias"
+      ]
+    }
+  },
+  "verdict": {
+    "note": "Behavioral impact is not concluded here. A difference in a non-structural field such as 'normalize' changes no tensor name or shape and can only be judged against the original config.",
+    "reasons": [
+      "configs differ in ['extractor_mode', 'feature_grad_mult', 'mask_prob', 'normalize']; structural fields among them: ['extractor_mode']",
+      "variant 'reconstructed': strict=False silently skipped 2 missing / 15 unexpected keys",
+      "variant 'original': strict=False silently skipped 0 missing / 1 unexpected keys",
+      "weights show conv-extractor pattern: norm_parameters_on_every_conv_layer"
+    ],
+    "status": "CONFIG_DIFFERS_FROM_ORIGINAL"
+  },
+  "weight_derived_conv_extractor": {
+    "conv_layer_count": 7,
+    "layers_with_1d_params": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "pattern": "norm_parameters_on_every_conv_layer",
+    "per_layer": {
+      "0": {
+        "0.weight": [
+          512,
+          1,
+          10
+        ],
+        "2.1.bias": [
+          512
+        ],
+        "2.1.weight": [
+          512
+        ]
+      },
+      "1": {
+        "0.weight": [
+          512,
+          512,
+          3
+        ],
+        "2.1.bias": [
+          512
+        ],
+        "2.1.weight": [
+          512
+        ]
+      },
+      "2": {
+        "0.weight": [
+          512,
+          512,
+          3
+        ],
+        "2.1.bias": [
+          512
+        ],
+        "2.1.weight": [
+          512
+        ]
+      },
+      "3": {
+        "0.weight": [
+          512,
+          512,
+          3
+        ],
+        "2.1.bias": [
+          512
+        ],
+        "2.1.weight": [
+          512
+        ]
+      },
+      "4": {
+        "0.weight": [
+          512,
+          512,
+          3
+        ],
+        "2.1.bias": [
+          512
+        ],
+        "2.1.weight": [
+          512
+        ]
+      },
+      "5": {
+        "0.weight": [
+          512,
+          512,
+          2
+        ],
+        "2.1.bias": [
+          512
+        ],
+        "2.1.weight": [
+          512
+        ]
+      },
+      "6": {
+        "0.weight": [
+          512,
+          512,
+          2
+        ],
+        "2.1.bias": [
+          512
+        ],
+        "2.1.weight": [
+          512
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,3 @@
+[submodule "upstream/MeanVC2"]
+	path = upstream/MeanVC2
+	url = https://github.com/ASLP-lab/MeanVC2.git

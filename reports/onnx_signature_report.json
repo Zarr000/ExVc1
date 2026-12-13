@@ -1,0 +1,1516 @@
+{
+  "graphs": {
+    "dit_120ms_no_cache.onnx": {
+      "external_data_initializers": [],
+      "file": "dit_120ms_no_cache.onnx",
+      "initializer_count": 103,
+      "inputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "x",
+          "shape": [
+            1,
+            "frames",
+            80
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "t",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "r",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "cond",
+          "shape": [
+            1,
+            "cond_frames",
+            256
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "spks",
+          "shape": [
+            1,
+            256
+          ]
+        },
+        {
+          "elem_type": "INT64",
+          "name": "offset",
+          "shape": []
+        }
+      ],
+      "ir_version": 8,
+      "node_count": 2232,
+      "onnxruntime": {
+        "inputs": [
+          {
+            "name": "x",
+            "shape": [
+              1,
+              "frames",
+              80
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "t",
+            "shape": [
+              1
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "r",
+            "shape": [
+              1
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "cond",
+            "shape": [
+              1,
+              "cond_frames",
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "spks",
+            "shape": [
+              1,
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "offset",
+            "shape": [],
+            "type": "tensor(int64)"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "velocity",
+            "shape": [
+              "Addvelocity_dim_0",
+              "Addvelocity_dim_1",
+              80
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "version": "1.32.0"
+      },
+      "op_histogram": {
+        "Add": 97,
+        "And": 8,
+        "Cast": 68,
+        "Concat": 79,
+        "Constant": 827,
+        "ConstantOfShape": 13,
+        "Cos": 10,
+        "Div": 30,
+        "Dropout": 4,
+        "Einsum": 1,
+        "Equal": 17,
+        "Expand": 9,
+        "Gather": 138,
+        "Gemm": 13,
+        "GreaterOrEqual": 4,
+        "LayerNormalization": 12,
+        "Less": 8,
+        "MatMul": 40,
+        "Mod": 4,
+        "Mul": 160,
+        "Neg": 20,
+        "Not": 4,
+        "Or": 8,
+        "Pow": 8,
+        "Range": 5,
+        "ReduceMean": 8,
+        "Reshape": 57,
+        "Shape": 155,
+        "Sigmoid": 5,
+        "Sin": 10,
+        "Slice": 62,
+        "Softmax": 5,
+        "Split": 8,
+        "Sqrt": 8,
+        "Squeeze": 24,
+        "Sub": 4,
+        "Tanh": 6,
+        "Transpose": 24,
+        "Unsqueeze": 256,
+        "Where": 13
+      },
+      "opsets": {
+        "ai.onnx": 17
+      },
+      "outputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "velocity",
+          "shape": [
+            "Addvelocity_dim_0",
+            "Addvelocity_dim_1",
+            80
+          ]
+        }
+      ],
+      "parameter_count": 17707248,
+      "sha256": "4d204e1f168d4c58c09851035dbf3681165ec7182ae3ad583aa646c3c715043b",
+      "size": 71271543,
+      "structure_digest": "a619e030721fdaa710d29a1fd48e11947a024ff22919c17f41d3e26a054b2337",
+      "weights_digest": "3da4403e34a15be18a79f5a08c09221acaf3f41d75ebe90694520d63295c691e"
+    },
+    "dit_40ms_cache.onnx": {
+      "external_data_initializers": [],
+      "file": "dit_40ms_cache.onnx",
+      "initializer_count": 103,
+      "inputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "x",
+          "shape": [
+            1,
+            8,
+            80
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "t",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "r",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "cond",
+          "shape": [
+            1,
+            8,
+            256
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "spks",
+          "shape": [
+            1,
+            256
+          ]
+        },
+        {
+          "elem_type": "INT64",
+          "name": "offset",
+          "shape": []
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k1",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v1",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k2",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v2",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k3",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v3",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k4",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v4",
+          "shape": [
+            1,
+            2,
+            4,
+            64
+          ]
+        }
+      ],
+      "ir_version": 8,
+      "node_count": 2169,
+      "onnxruntime": {
+        "inputs": [
+          {
+            "name": "x",
+            "shape": [
+              1,
+              8,
+              80
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "t",
+            "shape": [
+              1
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "r",
+            "shape": [
+              1
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "cond",
+            "shape": [
+              1,
+              8,
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "spks",
+            "shape": [
+              1,
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "offset",
+            "shape": [],
+            "type": "tensor(int64)"
+          },
+          {
+            "name": "k1",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v1",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "k2",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v2",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "k3",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v3",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "k4",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v4",
+            "shape": [
+              1,
+              2,
+              4,
+              64
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "velocity",
+            "shape": [
+              1,
+              8,
+              80
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "k1_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v1_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "k2_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v2_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "k3_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v3_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "k4_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "v4_out",
+            "shape": [
+              1,
+              2,
+              8,
+              64
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "version": "1.32.0"
+      },
+      "op_histogram": {
+        "Add": 96,
+        "And": 8,
+        "Cast": 63,
+        "Concat": 76,
+        "Constant": 820,
+        "ConstantOfShape": 13,
+        "Cos": 10,
+        "Div": 28,
+        "Dropout": 4,
+        "Einsum": 1,
+        "Equal": 15,
+        "Expand": 9,
+        "Gather": 130,
+        "Gemm": 13,
+        "GreaterOrEqual": 4,
+        "LayerNormalization": 12,
+        "Less": 7,
+        "MatMul": 40,
+        "Mod": 4,
+        "Mul": 159,
+        "Neg": 18,
+        "Not": 4,
+        "Or": 8,
+        "Pow": 8,
+        "Range": 4,
+        "ReduceMean": 8,
+        "Reshape": 54,
+        "Shape": 144,
+        "Sigmoid": 5,
+        "Sin": 10,
+        "Slice": 70,
+        "Softmax": 5,
+        "Split": 8,
+        "Sqrt": 8,
+        "Squeeze": 24,
+        "Sub": 3,
+        "Tanh": 6,
+        "Transpose": 24,
+        "Unsqueeze": 233,
+        "Where": 13
+      },
+      "opsets": {
+        "ai.onnx": 17
+      },
+      "outputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "velocity",
+          "shape": [
+            "Addvelocity_dim_0",
+            "Addvelocity_dim_1",
+            80
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k1_out",
+          "shape": [
+            1,
+            2,
+            8,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v1_out",
+          "shape": [
+            1,
+            2,
+            8,
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k2_out",
+          "shape": [
+            1,
+            2,
+            "Slicek2_out_dim_2",
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v2_out",
+          "shape": [
+            1,
+            2,
+            "Slicev2_out_dim_2",
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k3_out",
+          "shape": [
+            1,
+            2,
+            "Slicek3_out_dim_2",
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v3_out",
+          "shape": [
+            1,
+            2,
+            "Slicev3_out_dim_2",
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "k4_out",
+          "shape": [
+            1,
+            2,
+            "Slicek4_out_dim_2",
+            64
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "v4_out",
+          "shape": [
+            1,
+            2,
+            "Slicev4_out_dim_2",
+            64
+          ]
+        }
+      ],
+      "parameter_count": 17707248,
+      "sha256": "fe426b9a147e05d8b66c9cc7aa268e1e713dba66967196697acd40c123f848fd",
+      "size": 71263265,
+      "structure_digest": "9c4d5a55ae25c421cb777e385bfe666cbcc2fbe0987cce48bbd77174051c41a9",
+      "weights_digest": "a7a313e676b18ba1a12deac6224411f072cfabd8d68739b3a7724a4d2a974240"
+    },
+    "dit_40ms_no_cache.onnx": {
+      "external_data_initializers": [],
+      "file": "dit_40ms_no_cache.onnx",
+      "initializer_count": 103,
+      "inputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "x",
+          "shape": [
+            1,
+            "frames",
+            80
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "t",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "r",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "cond",
+          "shape": [
+            1,
+            "cond_frames",
+            256
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "spks",
+          "shape": [
+            1,
+            256
+          ]
+        },
+        {
+          "elem_type": "INT64",
+          "name": "offset",
+          "shape": []
+        }
+      ],
+      "ir_version": 8,
+      "node_count": 2232,
+      "onnxruntime": {
+        "inputs": [
+          {
+            "name": "x",
+            "shape": [
+              1,
+              "frames",
+              80
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "t",
+            "shape": [
+              1
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "r",
+            "shape": [
+              1
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "cond",
+            "shape": [
+              1,
+              "cond_frames",
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "spks",
+            "shape": [
+              1,
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "offset",
+            "shape": [],
+            "type": "tensor(int64)"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "velocity",
+            "shape": [
+              "Addvelocity_dim_0",
+              "Addvelocity_dim_1",
+              80
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "version": "1.32.0"
+      },
+      "op_histogram": {
+        "Add": 97,
+        "And": 8,
+        "Cast": 68,
+        "Concat": 79,
+        "Constant": 827,
+        "ConstantOfShape": 13,
+        "Cos": 10,
+        "Div": 30,
+        "Dropout": 4,
+        "Einsum": 1,
+        "Equal": 17,
+        "Expand": 9,
+        "Gather": 138,
+        "Gemm": 13,
+        "GreaterOrEqual": 4,
+        "LayerNormalization": 12,
+        "Less": 8,
+        "MatMul": 40,
+        "Mod": 4,
+        "Mul": 160,
+        "Neg": 20,
+        "Not": 4,
+        "Or": 8,
+        "Pow": 8,
+        "Range": 5,
+        "ReduceMean": 8,
+        "Reshape": 57,
+        "Shape": 155,
+        "Sigmoid": 5,
+        "Sin": 10,
+        "Slice": 62,
+        "Softmax": 5,
+        "Split": 8,
+        "Sqrt": 8,
+        "Squeeze": 24,
+        "Sub": 4,
+        "Tanh": 6,
+        "Transpose": 24,
+        "Unsqueeze": 256,
+        "Where": 13
+      },
+      "opsets": {
+        "ai.onnx": 17
+      },
+      "outputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "velocity",
+          "shape": [
+            "Addvelocity_dim_0",
+            "Addvelocity_dim_1",
+            80
+          ]
+        }
+      ],
+      "parameter_count": 17707248,
+      "sha256": "fa771675e7fbc65dc7aa16f123d92f38660f5ddb2e413dc92dede7da0682850c",
+      "size": 71271543,
+      "structure_digest": "a619e030721fdaa710d29a1fd48e11947a024ff22919c17f41d3e26a054b2337",
+      "weights_digest": "289c1a7cd69552f6dba7367f515ffe2acaf50fc60a1636e0c2e0af8e1f346ed1"
+    },
+    "ecapa_only.onnx": {
+      "external_data_initializers": [],
+      "file": "ecapa_only.onnx",
+      "initializer_count": 192,
+      "inputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "wavlm_features",
+          "shape": [
+            1,
+            1024,
+            "frames"
+          ]
+        }
+      ],
+      "ir_version": 8,
+      "node_count": 164,
+      "onnxruntime": {
+        "inputs": [
+          {
+            "name": "wavlm_features",
+            "shape": [
+              1,
+              1024,
+              "frames"
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "speaker_embedding",
+            "shape": [
+              1,
+              256
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "version": "1.32.0"
+      },
+      "op_histogram": {
+        "Add": 21,
+        "BatchNormalization": 29,
+        "Clip": 1,
+        "Concat": 5,
+        "Constant": 12,
+        "Conv": 31,
+        "Gemm": 7,
+        "InstanceNormalization": 1,
+        "Mul": 5,
+        "Pow": 2,
+        "ReduceMean": 3,
+        "ReduceSum": 2,
+        "Relu": 32,
+        "Sigmoid": 3,
+        "Softmax": 1,
+        "Split": 3,
+        "Sqrt": 1,
+        "Sub": 1,
+        "Tanh": 1,
+        "Unsqueeze": 3
+      },
+      "opsets": {
+        "ai.onnx": 17
+      },
+      "outputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "speaker_embedding",
+          "shape": [
+            1,
+            256
+          ]
+        }
+      ],
+      "parameter_count": 8426816,
+      "sha256": "4c8f80f5c77c7006bf0cb8d9172c9b25f827e4cdd4600ced3b01003ab0dcaa7a",
+      "size": 33763609,
+      "structure_digest": "04ccacb42a22d298bd9ea36288edfcc9d7e70507057fbd3e9cc25d992ee2536a",
+      "weights_digest": "3fdf1a99852af49915b05ffdea794054b3e26e0e68ed93e3a56f18bb1e8a2cf2"
+    },
+    "fastu2pp_160ms.onnx": {
+      "external_data_initializers": [],
+      "file": "fastu2pp_160ms.onnx",
+      "initializer_count": 230,
+      "inputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "fb",
+          "shape": [
+            1,
+            "window",
+            80
+          ]
+        },
+        {
+          "elem_type": "INT64",
+          "name": "offset",
+          "shape": []
+        },
+        {
+          "elem_type": "INT64",
+          "name": "req",
+          "shape": []
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "att",
+          "shape": [
+            6,
+            4,
+            "att_frames",
+            128
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "cnn",
+          "shape": [
+            6,
+            1,
+            256,
+            8
+          ]
+        }
+      ],
+      "ir_version": 8,
+      "node_count": 830,
+      "onnxruntime": {
+        "inputs": [
+          {
+            "name": "fb",
+            "shape": [
+              1,
+              "window",
+              80
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "offset",
+            "shape": [],
+            "type": "tensor(int64)"
+          },
+          {
+            "name": "req",
+            "shape": [],
+            "type": "tensor(int64)"
+          },
+          {
+            "name": "att",
+            "shape": [
+              6,
+              4,
+              "att_frames",
+              128
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "cnn",
+            "shape": [
+              6,
+              1,
+              256,
+              8
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "bn",
+            "shape": [
+              "LayerNormalizationbn_dim_0",
+              "LayerNormalizationbn_dim_1",
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "att_out",
+            "shape": [
+              6,
+              4,
+              "att_frames",
+              128
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "cnn_out",
+            "shape": [
+              6,
+              1,
+              256,
+              "Concatcnn_out_dim_3"
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "version": "1.32.0"
+      },
+      "op_histogram": {
+        "Add": 93,
+        "Concat": 57,
+        "Constant": 251,
+        "Conv": 20,
+        "Div": 6,
+        "Gather": 25,
+        "LayerNormalization": 37,
+        "MatMul": 73,
+        "Mul": 38,
+        "Relu": 2,
+        "Reshape": 31,
+        "Shape": 19,
+        "Sigmoid": 24,
+        "Slice": 19,
+        "Softmax": 6,
+        "Split": 12,
+        "Sub": 2,
+        "Transpose": 67,
+        "Unsqueeze": 48
+      },
+      "opsets": {
+        "ai.onnx": 17
+      },
+      "outputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "bn",
+          "shape": [
+            "LayerNormalizationbn_dim_0",
+            "LayerNormalizationbn_dim_1",
+            256
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "att_out",
+          "shape": [
+            6,
+            4,
+            "att_frames",
+            128
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "cnn_out",
+          "shape": [
+            6,
+            1,
+            256,
+            "Concatcnn_out_dim_3"
+          ]
+        }
+      ],
+      "parameter_count": 17642496,
+      "sha256": "fcbf858fc235caedede0625b53b1813aa7f872affdb8a3bba5ba542f74ab77a1",
+      "size": 75785394,
+      "structure_digest": "f6df9abb28d13b24b9d1faa257143d2697c0829cb80efea565cfed2095f8be25",
+      "weights_digest": "2df3312a7d08ebc967dcd1d8414a2adfe48ec71970c240b890e486e96a14dc7a"
+    },
+    "fastu2pp_80ms.onnx": {
+      "external_data_initializers": [],
+      "file": "fastu2pp_80ms.onnx",
+      "initializer_count": 230,
+      "inputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "fb",
+          "shape": [
+            1,
+            "window",
+            80
+          ]
+        },
+        {
+          "elem_type": "INT64",
+          "name": "offset",
+          "shape": []
+        },
+        {
+          "elem_type": "INT64",
+          "name": "req",
+          "shape": []
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "att",
+          "shape": [
+            6,
+            4,
+            "att_frames",
+            128
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "cnn",
+          "shape": [
+            6,
+            1,
+            256,
+            8
+          ]
+        }
+      ],
+      "ir_version": 8,
+      "node_count": 830,
+      "onnxruntime": {
+        "inputs": [
+          {
+            "name": "fb",
+            "shape": [
+              1,
+              "window",
+              80
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "offset",
+            "shape": [],
+            "type": "tensor(int64)"
+          },
+          {
+            "name": "req",
+            "shape": [],
+            "type": "tensor(int64)"
+          },
+          {
+            "name": "att",
+            "shape": [
+              6,
+              4,
+              "att_frames",
+              128
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "cnn",
+            "shape": [
+              6,
+              1,
+              256,
+              8
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "bn",
+            "shape": [
+              "LayerNormalizationbn_dim_0",
+              "LayerNormalizationbn_dim_1",
+              256
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "att_out",
+            "shape": [
+              6,
+              4,
+              "att_frames",
+              128
+            ],
+            "type": "tensor(float)"
+          },
+          {
+            "name": "cnn_out",
+            "shape": [
+              6,
+              1,
+              256,
+              "Concatcnn_out_dim_3"
+            ],
+            "type": "tensor(float)"
+          }
+        ],
+        "version": "1.32.0"
+      },
+      "op_histogram": {
+        "Add": 93,
+        "Concat": 57,
+        "Constant": 251,
+        "Conv": 20,
+        "Div": 6,
+        "Gather": 25,
+        "LayerNormalization": 37,
+        "MatMul": 73,
+        "Mul": 38,
+        "Relu": 2,
+        "Reshape": 31,
+        "Shape": 19,
+        "Sigmoid": 24,
+        "Slice": 19,
+        "Softmax": 6,
+        "Split": 12,
+        "Sub": 2,
+        "Transpose": 67,
+        "Unsqueeze": 48
+      },
+      "opsets": {
+        "ai.onnx": 17
+      },
+      "outputs": [
+        {
+          "elem_type": "FLOAT",
+          "name": "bn",
+          "shape": [
+            "LayerNormalizationbn_dim_0",
+            "LayerNormalizationbn_dim_1",
+            256
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "att_out",
+          "shape": [
+            6,
+            4,
+            "att_frames",
+            128
+          ]
+        },
+        {
+          "elem_type": "FLOAT",
+          "name": "cnn_out",
+          "shape": [
+            6,
+            1,
+            256,
+            "Concatcnn_out_dim_3"
+          ]
+        }
+      ],
+      "parameter_count": 17642496,
+      "sha256": "fcbf858fc235caedede0625b53b1813aa7f872affdb8a3bba5ba542f74ab77a1",
+      "size": 75785394,
+      "structure_digest": "f6df9abb28d13b24b9d1faa257143d2697c0829cb80efea565cfed2095f8be25",
+      "weights_digest": "2df3312a7d08ebc967dcd1d8414a2adfe48ec71970c240b890e486e96a14dc7a"
+    }
+  },
+  "manifest_crosscheck": [
+    {
+      "file": "fastu2pp_160ms.onnx",
+      "manifest_key": "asr_160ms_onnx",
+      "sha256_matches": true,
+      "size_matches": true
+    },
+    {
+      "file": "fastu2pp_80ms.onnx",
+      "manifest_key": "asr_80ms_onnx",
+      "sha256_matches": true,
+      "size_matches": true
+    },
+    {
+      "file": "dit_120ms_no_cache.onnx",
+      "manifest_key": "dit_120ms_onnx",
+      "sha256_matches": true,
+      "size_matches": true
+    },
+    {
+      "file": "dit_40ms_cache.onnx",
+      "manifest_key": "dit_40ms_cache_onnx",
+      "sha256_matches": true,
+      "size_matches": true
+    },
+    {
+      "file": "dit_40ms_no_cache.onnx",
+      "manifest_key": "dit_40ms_onnx",
+      "sha256_matches": true,
+      "size_matches": true
+    },
+    {
+      "file": "ecapa_only.onnx",
+      "manifest_key": "ecapa_only_onnx",
+      "sha256_matches": true,
+      "size_matches": true
+    }
+  ],
+  "pair_comparisons": [
+    {
+      "a": "fastu2pp_80ms.onnx",
+      "b": "fastu2pp_160ms.onnx",
+      "identical_file_bytes": true,
+      "identical_input_signature": true,
+      "identical_structure": true,
+      "identical_weights": true,
+      "note": "Identical file bytes mean the two presets use one graph; the preset difference then lives only in runtime arguments. Different bytes with identical weights means only graph structure/constants differ."
+    },
+    {
+      "a": "dit_40ms_no_cache.onnx",
+      "b": "dit_120ms_no_cache.onnx",
+      "identical_file_bytes": false,
+      "identical_input_signature": true,
+      "identical_structure": true,
+      "identical_weights": false,
+      "note": "Identical file bytes mean the two presets use one graph; the preset difference then lives only in runtime arguments. Different bytes with identical weights means only graph structure/constants differ."
+    }
+  ],
+  "rust_contract": [
+    {
+      "crate": "exvc1-asr",
+      "graph": "fastu2pp_80ms.onnx",
+      "graph_inputs": [
+        "fb",
+        "offset",
+        "req",
+        "att",
+        "cnn"
+      ],
+      "graph_inputs_rust_never_feeds": [],
+      "graph_outputs": [
+        "bn",
+        "att_out",
+        "cnn_out"
+      ],
+      "graph_outputs_rust_never_reads": [
+        "att_out",
+        "cnn_out"
+      ],
+      "inputs_rust_expects_but_graph_lacks": [],
+      "outputs_rust_reads_but_graph_lacks": [],
+      "rust_inputs": [
+        "fb",
+        "offset",
+        "req",
+        "att",
+        "cnn"
+      ],
+      "rust_outputs": [
+        "bn"
+      ],
+      "status": "ok"
+    },
+    {
+      "crate": "exvc1-asr",
+      "graph": "fastu2pp_160ms.onnx",
+      "graph_inputs": [
+        "fb",
+        "offset",
+        "req",
+        "att",
+        "cnn"
+      ],
+      "graph_inputs_rust_never_feeds": [],
+      "graph_outputs": [
+        "bn",
+        "att_out",
+        "cnn_out"
+      ],
+      "graph_outputs_rust_never_reads": [
+        "att_out",
+        "cnn_out"
+      ],
+      "inputs_rust_expects_but_graph_lacks": [],
+      "outputs_rust_reads_but_graph_lacks": [],
+      "rust_inputs": [
+        "fb",
+        "offset",
+        "req",
+        "att",
+        "cnn"
+      ],
+      "rust_outputs": [
+        "bn"
+      ],
+      "status": "ok"
+    },
+    {
+      "crate": "exvc1-decoder",
+      "graph": "dit_40ms_no_cache.onnx",
+      "graph_inputs": [
+        "x",
+        "t",
+        "r",
+        "cond",
+        "spks",
+        "offset"
+      ],
+      "graph_inputs_rust_never_feeds": [],
+      "graph_outputs": [
+        "velocity"
+      ],
+      "graph_outputs_rust_never_reads": [],
+      "inputs_rust_expects_but_graph_lacks": [],
+      "outputs_rust_reads_but_graph_lacks": [],
+      "rust_inputs": [
+        "x",
+        "t",
+        "r",
+        "cond",
+        "spks",
+        "offset"
+      ],
+      "rust_outputs": [
+        "velocity"
+      ],
+      "status": "ok"
+    },
+    {
+      "crate": "exvc1-decoder",
+      "graph": "dit_120ms_no_cache.onnx",
+      "graph_inputs": [
+        "x",
+        "t",
+        "r",
+        "cond",
+        "spks",
+        "offset"
+      ],
+      "graph_inputs_rust_never_feeds": [],
+      "graph_outputs": [
+        "velocity"
+      ],
+      "graph_outputs_rust_never_reads": [],
+      "inputs_rust_expects_but_graph_lacks": [],
+      "outputs_rust_reads_but_graph_lacks": [],
+      "rust_inputs": [
+        "x",
+        "t",
+        "r",
+        "cond",
+        "spks",
+        "offset"
+      ],
+      "rust_outputs": [
+        "velocity"
+      ],
+      "status": "ok"
+    },
+    {
+      "crate": "exvc1-speaker",
+      "graph": "ecapa_only.onnx",
+      "graph_inputs": [
+        "wavlm_features"
+      ],
+      "graph_inputs_rust_never_feeds": [],
+      "graph_outputs": [
+        "speaker_embedding"
+      ],
+      "graph_outputs_rust_never_reads": [],
+      "inputs_rust_expects_but_graph_lacks": [],
+      "outputs_rust_reads_but_graph_lacks": [],
+      "rust_inputs": [
+        "wavlm_features"
+      ],
+      "rust_outputs": [
+        "speaker_embedding"
+      ],
+      "status": "ok"
+    },
+    {
+      "graph": "dit_40ms_cache.onnx",
+      "note": "No code in crates/ loads this graph (verified by absence in the sources named in RUST_CONSUMERS).",
+      "status": "no_rust_consumer"
+    }
+  ]
+}

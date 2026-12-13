@@ -1,0 +1,10 @@
+[package]
+name = "exvc1-audio"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+hound.workspace = true
+ndarray.workspace = true
+thiserror.workspace = true

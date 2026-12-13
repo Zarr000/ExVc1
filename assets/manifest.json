@@ -1,0 +1,74 @@
+{
+  "assets": {
+    "fastu2pp_80ms": {
+      "filename": "fastu2pp_80ms.pt",
+      "size": 246292087,
+      "sha256": "4338739BD13E0F7718276373E9547CE1F9AA02EC0867452860DF9E837F90E4D2"
+    },
+    "fastu2pp_160ms": {
+      "filename": "fastu2pp_160ms.pt",
+      "size": 246275643,
+      "sha256": "9A372C1B7178F564A15DA1CD36901D7D0C9081A2FABF53CB6CC0D971DECA4928"
+    },
+    "vc_40ms": {
+      "filename": "meanvc2_40ms_40ms.safetensors",
+      "size": 70839448,
+      "sha256": "01CAAFEC9A3991A5514DF9412952D24AE3370406358A01E20E03DF41F2F5D515"
+    },
+    "vc_120ms": {
+      "filename": "meanvc2_120ms_40ms.safetensors",
+      "size": 70839448,
+      "sha256": "04EA21A4FB55400469E6004AE842C3E7F059F759E92946FB95123418CAD5D818"
+    },
+    "vocos": {
+      "filename": "vocos.pt",
+      "size": 33223674,
+      "sha256": "DF1F2BA9F7AC35C96832579421EE1ED913A68C3A1D2F8A6536739F902F194A93"
+    },
+    "wavlm_finetune": {
+      "filename": "wavlm_large_finetune.pth",
+      "size": 1301926579,
+      "sha256": "51F07E3B94D9E0262A6A675EF5A087BE3DD09E8C62E9D886827F44F82FE7F94B"
+    },
+    "wavlm_config": {
+      "filename": "wavlm_large_cfg.pt",
+      "size": 1908,
+      "sha256": "B17F783CA70A14F4AECC1AAEFE4280BB63362EDCD42A891F47D6A99619253AB7"
+    },
+    "vocos_safetensors": {
+      "filename": "vocos.safetensors",
+      "size": 33187400,
+      "sha256": "BFA29A16768D3FBAD1E55614DE059909A063787F88C575EAB5124CCDFF850758"
+    },
+    "asr_80ms_onnx": {
+      "filename": "../onnx/fastu2pp_80ms.onnx",
+      "size": 75785394,
+      "sha256": "FCBF858FC235CAEDEDE0625B53B1813AA7F872AFFDB8A3BBA5BA542F74AB77A1"
+    },
+    "asr_160ms_onnx": {
+      "filename": "../onnx/fastu2pp_160ms.onnx",
+      "size": 75785394,
+      "sha256": "FCBF858FC235CAEDEDE0625B53B1813AA7F872AFFDB8A3BBA5BA542F74AB77A1"
+    },
+    "dit_40ms_onnx": {
+      "filename": "../onnx/dit_40ms_no_cache.onnx",
+      "size": 71271543,
+      "sha256": "FA771675E7FBC65DC7AA16F123D92F38660F5DDB2E413DC92DEDE7DA0682850C"
+    },
+    "dit_120ms_onnx": {
+      "filename": "../onnx/dit_120ms_no_cache.onnx",
+      "size": 71271543,
+      "sha256": "4D204E1F168D4C58C09851035DBF3681165EC7182AE3AD583AA646C3C715043B"
+    },
+    "dit_40ms_cache_onnx": {
+      "filename": "../onnx/dit_40ms_cache.onnx",
+      "size": 71263265,
+      "sha256": "FE426B9A147E05D8B66C9CC7AA268E1E713DBA66967196697ACD40C123F848FD"
+    },
+    "ecapa_only_onnx": {
+      "filename": "../onnx/ecapa_only.onnx",
+      "size": 33763609,
+      "sha256": "4C8F80F5C77C7006BF0CB8D9172C9B25F827E4CDD4600CED3B01003AB0DCAA7A"
+    }
+  }
+}

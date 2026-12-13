@@ -1,0 +1,12 @@
+[package]
+name = "exvc1-vocoder"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ndarray.workspace = true
+rustfft.workspace = true
+libm = "0.2"
+safetensors.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,212 @@
+{
+  "fixtures": {
+    "assets/onnx/dit_120ms_cond.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "2a1bf378cd691f1dc7040bb9dadea19935cd5475978b169e78ac74d03068cefe",
+      "size": 16384
+    },
+    "assets/onnx/dit_120ms_spks.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "7080c9c25daaf53f51ab977c8adb0e849c3d6b2a9b4387dd554e31470149cb76",
+      "size": 1024
+    },
+    "assets/onnx/dit_120ms_velocity.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "17c95c8aac56f57b5667cc83b79c6704fc8185fb63b3cb677d123721757fe610",
+      "size": 5120
+    },
+    "assets/onnx/dit_120ms_x.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "5c78f554a33f270c0ccf630f4f80fb88701fbc7d068b30ce0268e5827cf396ba",
+      "size": 5120
+    },
+    "assets/onnx/dit_40ms_cond.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "a9f4dbee204f70544fd5189fc2ce28b7badcc65db4ff68a0bfe39d292969edec",
+      "size": 8192
+    },
+    "assets/onnx/dit_40ms_spks.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "0ffbbca02b49e34f6f3d3a6716d431bccb96c7a4e8e68292d01f06194ac89e5f",
+      "size": 1024
+    },
+    "assets/onnx/dit_40ms_velocity.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "e26da79f017841ba0fdb2ebb520b046e46c813687ef18d65da5ba7df29fbc146",
+      "size": 2560
+    },
+    "assets/onnx/dit_40ms_x.bin": {
+      "note": "DiT no-cache probe: random Gaussian inputs, t=1, r=0, offset=0, reference from RMSNorm-patched module (scripts/export_dit_probe.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "59053ceff5cf69ac2059467a3c140726f10bf90997c11f28d121e0e0e128f6af",
+      "size": 2560
+    },
+    "assets/upstream-models/wavlm_large_cfg.pt": {
+      "note": "Extracted from the original Microsoft WavLM-Large.pt checkpoint and verified against its embedded configuration",
+      "profile": "config",
+      "sha256": "b17f783ca70a14f4aecc1aaefe4280bb63362edcd42a891f47d6a99619253ab7",
+      "size": 1908
+    },
+    "benchmarks/PYTHON_BASELINE.md": {
+      "note": "benchmark notes",
+      "profile": "documentation",
+      "sha256": "ac37284f2fad8561d3aeb0fbd97f7e0292cc9d33b267c842348c534d7fd51e29",
+      "size": 790
+    },
+    "benchmarks/RESULTS.md": {
+      "note": "benchmark notes",
+      "profile": "documentation",
+      "sha256": "1952a642dda6320174efb4cdb24544eb6a0abf6fcbf8d51a5afd3744f5111511",
+      "size": 2346
+    },
+    "benchmarks/baseline_120ms_cpu.wav": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "c1af0c3ed520037788d7c702da0ffc5414e1d6e2513de52fd4ada9ce3c132bc1",
+      "size": 61164
+    },
+    "benchmarks/baseline_120ms_cpu_mel.npy": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "2e9bb718d96289270c12884fbf91b6efa6740e40c5b62a5c7b16c32b08f7ba00",
+      "size": 61568
+    },
+    "benchmarks/baseline_120ms_cuda.wav": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "a47137b56936545b09a1c87aad5ee387e15d83676c36a976b17084ff908ea409",
+      "size": 61164
+    },
+    "benchmarks/baseline_120ms_cuda_mel.npy": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "ffdd1b5f770c7d6482fb594ba1b53c2d66b08f6f31b17769fd2179acba533c29",
+      "size": 61568
+    },
+    "benchmarks/baseline_40ms_cpu.wav": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "e545e26047efbf34327a9fdb976590d89e7bcb344db860fdaa93dfec0df133be",
+      "size": 61164
+    },
+    "benchmarks/baseline_40ms_cpu_mel.npy": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "71b7b9c94d23e1f3cafde519fd02746b7853077a006cc7bfac16fa14f6d1a61a",
+      "size": 61568
+    },
+    "benchmarks/baseline_40ms_cuda.wav": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "8579a5cd0e2355561303bea88b188a473e1b68d19d63365d0f7a03046bf75ace",
+      "size": 61164
+    },
+    "benchmarks/baseline_40ms_cuda_mel.npy": {
+      "note": "run_python_baseline.py output; torch RNG NOT seeded; CUDA path used fp16-rounded DiT weights; not reproducible",
+      "profile": "offline_unseeded_v0",
+      "sha256": "47a3087a53d6f70a2bb389b2d1b94dacd8f488dae5c8ba1438b928c91fcace33",
+      "size": 61568
+    },
+    "benchmarks/vocos_backbone_python.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "848da1015e961d8f79fb14a89914f392c007fbf36ec1785b7de8fe9ddf91a9ac",
+      "size": 245760
+    },
+    "benchmarks/vocos_block0_python.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "7ff3b6bfdd8284e53cb555370debb05da5e74689631d8e1343a80d1b559512b0",
+      "size": 245760
+    },
+    "benchmarks/vocos_embed_python.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "61b613d5b22029b7606a168adeadd7640a7498a56182489500cd9d545cd28331",
+      "size": 245760
+    },
+    "benchmarks/vocos_imag.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "c0d0a528bf6d74632729211a38328920cf4ef1b1e13f7963db57e8bad0c7c3f3",
+      "size": 246528
+    },
+    "benchmarks/vocos_istft_center_python.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "d754cf4342c62af04b38a04ec39034d9c06c2780ae7248f1d02b37ef1a4d7e02",
+      "size": 122240
+    },
+    "benchmarks/vocos_mel.bin": {
+      "note": "torch.randn mel [1,80,192], seed 1234 (scripts/probe_vocos.py); Gaussian noise, not a real mel",
+      "profile": "component_fixture_v0",
+      "sha256": "e60d685ac84a94a0868cd1c5e0a0a0e347078f81cdf4dc0d9c248b7e3f15c83a",
+      "size": 61440
+    },
+    "benchmarks/vocos_normed_python.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "41feea31b0d1094a8dd9b525959fdea55cfeebcaa0a7e4dbfbfa3436b7386745",
+      "size": 245760
+    },
+    "benchmarks/vocos_python.bin": {
+      "note": "Vocos decode of vocos_mel.bin, float32, Python reference",
+      "profile": "component_fixture_v0",
+      "sha256": "d754cf4342c62af04b38a04ec39034d9c06c2780ae7248f1d02b37ef1a4d7e02",
+      "size": 122240
+    },
+    "benchmarks/vocos_python.wav": {
+      "note": "16-bit quantisation of the Python output; do not use for float-parity claims",
+      "profile": "component_fixture_v0",
+      "sha256": "c84be59f824419c29d47c4e9226676da009f336577293bf74cd64f1d63f70749",
+      "size": 61164
+    },
+    "benchmarks/vocos_real.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "8b99e4ead54d6d7f933bd51848f577b3a0f98ae7db06800854e0a31ed2b00028",
+      "size": 246528
+    },
+    "benchmarks/vocos_rust.wav": {
+      "note": "16-bit quantisation of the Rust output; do not use for float-parity claims",
+      "profile": "component_fixture_v0",
+      "sha256": "c03b54345ee84d89566fef1ad002ba41e162797901c3fb535ea63927114dd989",
+      "size": 61164
+    },
+    "benchmarks/vocos_spectrum_python.bin": {
+      "note": "Vocos/ISTFT probe fixture (scripts/probe_vocos.py)",
+      "profile": "component_fixture_v0",
+      "sha256": "010f3234bf057f2990173a9ff19912321cf4fde1c6f5dc9e5c900027c1544504",
+      "size": 493056
+    },
+    "tests/fixtures/authorized_synthetic_reference.wav": {
+      "note": "synthetic sine signals generated by scripts/run_python_baseline.py; no human voice",
+      "profile": "synthetic_input",
+      "sha256": "b6f4eff4b7f238d8434d5a4800d7790a6a5c371c416d42d94c8aa0696cd07556",
+      "size": 64044
+    },
+    "tests/fixtures/synthetic_source.wav": {
+      "note": "synthetic sine signals generated by scripts/run_python_baseline.py; no human voice",
+      "profile": "synthetic_input",
+      "sha256": "1885fa1c8222989078a389416f47170a015af674b5b8d38480c38cfa7bdb4dd2",
+      "size": 64044
+    }
+  },
+  "purpose": "hash registry of repository-resident fixtures; streaming_v1 goldens are generated per run and carry their own manifest",
+  "schema": 1,
+  "upstream": {
+    "commit_verifiable_in_archive": false,
+    "documented_commit": "13acf84c1bf135ea5edad9c245b345289b06b33e",
+    "tree_digest_as_received": {
+      "digest": "cf2a5e3ad50034a44f368831790fa5368465a577944164159f229c1de44a5451",
+      "file_count": 42
+    }
+  }
+}
