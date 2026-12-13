@@ -259,7 +259,9 @@ name = "exvc1-audio"
 version = "0.1.0"
 dependencies = [
  "hound",
+ "libm",
  "ndarray",
+ "rustfft",
  "thiserror",
 ]
 

@@ -2,6 +2,10 @@ use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
 use ndarray::Array1;
 use std::path::Path;
 
+pub mod fbank;
+
+pub use fbank::{FbankBank, FbankConfig, FbankScratch, FbankStream};
+
 #[derive(Debug, thiserror::Error)]
 pub enum AudioError {
     #[error("WAV error: {0}")]
@@ -12,6 +16,10 @@ pub enum AudioError {
     UnsupportedFormat,
     #[error("invalid audio length: {0}")]
     InvalidLength(String),
+    #[error("input too short: {got} samples, at least {needed} are required for one frame")]
+    InputTooShort { got: usize, needed: usize },
+    #[error("unsupported fbank configuration: {0}")]
+    FbankConfig(String),
 }
 
 pub fn read_mono_16k(path: &Path) -> Result<Array1<f32>, AudioError> {
