@@ -44,6 +44,15 @@ fn shared_environment() -> Result<&'static ort::environment::Environment, ort::E
         .map_err(|error| ort::Error::new(error.to_string()))
 }
 
+/// Returns the process-wide ONNX Runtime environment used by this crate.
+///
+/// ONNX Runtime permits exactly one environment per process. Other crates that
+/// need to load a graph into the same process (for example the DiT session) must
+/// use this environment rather than calling `ort::init()` themselves.
+pub fn ort_environment() -> Result<&'static ort::environment::Environment, AsrError> {
+    shared_environment().map_err(AsrError::Ort)
+}
+
 /// Number of mel bins in one fbank frame.
 const MEL_BINS: usize = 80;
 /// Width of one BN frame.
@@ -234,6 +243,19 @@ impl AsrSession {
     pub fn load(path: &Path, preset: AsrPreset) -> Result<Self, AsrError> {
         let env = shared_environment()?;
         let session = Session::builder(env)?.commit_from_file(path)?;
+        Ok(Self { session, preset })
+    }
+
+    /// Loads an ASR graph into an existing ONNX Runtime environment.
+    ///
+    /// Use this instead of [`AsrSession::load`] when another graph must be loaded
+    /// into the same process.
+    pub fn load_with_environment(
+        path: &Path,
+        preset: AsrPreset,
+        environment: &ort::environment::Environment,
+    ) -> Result<Self, AsrError> {
+        let session = Session::builder(environment)?.commit_from_file(path)?;
         Ok(Self { session, preset })
     }
 

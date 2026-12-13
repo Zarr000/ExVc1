@@ -14,3 +14,4 @@ exvc1-decoder = { path = "../exvc1-decoder" }
 exvc1-speaker = { path = "../exvc1-speaker" }
 hound.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true

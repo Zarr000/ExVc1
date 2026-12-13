@@ -1,5 +1,31 @@
 # Numerical Parity
 
+## R1 integration parity (added at the R1 closeout)
+
+The R1 session (`VcSession`) was measured against the committed `streaming_v1` fixtures.
+All model-backed tests load the real ONNX graphs from `assets/onnx` and the committed
+speaker embedding/noise fixtures.
+
+| Boundary | 40 ms | 120 ms | Gate |
+| --- | --- | --- | --- |
+| Recorded `bn_up` -> `BnBuffer` -> conditions | exact `0.0` over 52 windows | exact `0.0` over 16 windows | exact |
+| Exported DiT velocity fixture (`t=1`, `r=0`, `offset=0`) | max abs `1.9073e-6` | max abs `1.6689e-6` | `1e-5` |
+| Raw WAV -> fbank -> ASR -> interpolation -> conditions | max abs `8.1837e-5` | max abs `7.6890e-5` | `2e-4` |
+| Raw WAV -> file-mode EOF condition | max abs `5.8174e-5` | max abs `5.3942e-5` | `2e-4` |
+| First DiT ODE mel (`mel/chunk_0000.npy`) | max abs `1.0729e-6` | max abs `2.1458e-6` | `1e-5` |
+
+The exact condition result isolates the buffer contract from fbank/ASR numerical
+differences. The raw-WAV result is Rust-versus-recorded-PyTorch; the error is dominated
+by the existing fbank and ASR limits, not by interpolation (which is exact on the
+recorded inputs).
+
+**DiT scope:** the no-cache graph matches upstream on the first condition window only.
+Upstream passes `pre_kv_cache = None` for the first call; later calls advance a KV cache
+that the Rust path does not implement. Do not describe the first-mel result as
+multi-window DiT parity.
+
+The existing component figures below remain unchanged and keep their R0 attribution.
+
 Rust neural component parity has begun:
 
 - Vocos full waveform: max absolute error `3.0517578125e-5`, RMSE `2.1593305064e-5`, SNR `51.29 dB` after 16-bit WAV quantization.

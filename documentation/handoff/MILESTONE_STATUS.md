@@ -78,7 +78,37 @@ Known blockers:
 
 - Full WavLM/ECAPA ONNX export fails on `aten::pad_sequence`.
 - Dynamic KV-cache shape growth and bounded streaming continuity are not validated.
-- Full component orchestration is absent.
+- Component orchestration exists only through the R1 mel boundary (see below); full
+  WavLM/ECAPA → BN → DiT → Vocos conversion is absent.
+
+## R1 — Streaming Integration
+
+**Status: COMPLETE for the integration boundary; PARTIAL for the full engine**
+
+Evidence:
+
+- `VcSession` in `crates/exvc1-runtime/src/lib.rs` owns Fbank, stateful ASR, BN
+  interpolation, BN lookahead, and DiT ODE state for one stream.
+- `DitOde` in `crates/exvc1-decoder/src/lib.rs` runs the two-step upstream ODE against
+  the existing no-cache ONNX graphs.
+- `crates/exvc1-runtime/tests/r1_integration.rs` replays both `streaming_v1` presets
+  from raw WAV and checks conditions and the first DiT mel.
+- Recorded `bn_up` replay reproduces every condition exactly (`0.0` max absolute error):
+  52 windows at 40 ms, 16 at 120 ms.
+- Raw-WAV condition error is `8.1837e-5` (40 ms) and `7.6890e-5` (120 ms); first DiT mel
+  error is `1.0729e-6` and `2.1458e-6`.
+- Direct DiT velocity fixtures check at `1.9073e-6` (40 ms) and `1.6689e-6` (120 ms).
+- File-mode EOF is explicit; realtime/drop does not flush. Empty BN chunks drain
+  nothing. Reset clears every owned state.
+
+Remaining work:
+
+- WavLM/ECAPA speaker encoding, Vocos, audio I/O, and resampling are not integrated.
+- The no-cache DiT path matches upstream only on the first condition window. Later
+  windows need the KV-cache graph and a validated cache contract.
+- No realtime, latency, memory, low-end, or 4 GB claim is supported by measurement.
+
+See `docs/R1_INTEGRATION.md`.
 
 ## M6 — Full Rust Inference Engine
 
@@ -87,7 +117,9 @@ Known blockers:
 Evidence:
 
 - `exvc1 convert` and `exvc1 stream` remain unavailable in `crates/exvc1-runtime/src/main.rs`.
-- No raw-WAV → full reference embedding → BN → DiT → Vocos Rust-native pipeline exists.
+- `VcSession` implements the native Fbank → ASR → BN → DiT-mel path, but there is no
+  raw-WAV → full reference embedding → BN → DiT → Vocos Rust-native pipeline and no
+  waveform output.
 - WavLM export and cache growth remain unresolved.
 
 ## M7 — Quality Improvement

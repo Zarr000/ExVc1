@@ -243,6 +243,7 @@ dependencies = [
  "exvc1-vocoder",
  "hound",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]

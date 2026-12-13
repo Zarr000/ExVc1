@@ -1,5 +1,41 @@
 # Development Log
 
+## 2026-12-13 R1 streaming integration (runtime boundary)
+
+- Added `VcSession` in `crates/exvc1-runtime/src/lib.rs`: one per-stream owner for
+  `FbankStream -> AsrSession/AsrState -> BnInterpolator -> BnBuffer -> DitOde`.
+- Preset selection is explicit: VC `DitPreset::Ms40` uses the 80 ms ASR graph and VC
+  `DitPreset::Ms120` uses the 160 ms graph; DiT condition choice is never derived from
+  the ASR preset name.
+- Added `DitOde` in `crates/exvc1-decoder/src/lib.rs` for the two-step no-cache DiT ODE,
+  including upstream noise-cache and 4000-offset reset behavior. `DitSession::infer`
+  validation is unchanged.
+- Added shared-environment loaders (`AsrSession::load_with_environment`,
+  `DitSession::load_with_environment`, `exvc1_asr::ort_environment`) because ONNX
+  Runtime allows one environment per process.
+- Implemented upstream ordering: sample carry, fbank early return, frame carry, ASR,
+  empty-BN early return, interpolation, append 16 frames, at most four normal windows,
+  consume-then-infer. Empty BN chunks append and drain nothing.
+- File-mode EOF is explicit via `flush_eof`; realtime mode does not flush and `Drop`
+  does not flush. Short `T > chunk_size` EOF conditions are preserved by `BnBuffer` and
+  rejected explicitly by `vc_step` rather than padded.
+- `VcSession::reset` clears fbank sample/frame state, ASR caches and offset,
+  interpolation cache, BN buffer, DiT offset/noise cache, and scratch vectors.
+- Added 12 integration tests in `crates/exvc1-runtime/tests/r1_integration.rs`:
+  exact recorded-`bn_up` condition replay, raw-WAV pipelines for both presets,
+  first DiT mel, empty-chunk/no-drain, four-window cap, short streams, reset,
+  session isolation, drop/EOF behavior, short-condition and preset-mismatch errors,
+  and speaker-length validation.
+- Measured: recorded conditions exact (`0.0`, 52 and 16 windows); raw-WAV condition
+  max abs `8.1837e-5` / `7.6890e-5`; EOF conditions `5.8174e-5` / `5.3942e-5`;
+  first DiT mel `1.0729e-6` / `2.1458e-6`. The direct DiT velocity fixtures check at\n  `1.9073e-6` / `1.6689e-6`.
+- Verification: `cargo fmt --check` clean; workspace tests 83 passed; Clippy clean;
+  fixture registry matches disk; 24 Python reference tests pass; upstream contract OK.
+- Scope boundary: no WavLM/ECAPA, Vocos, audio I/O, resampling, KV cache, or realtime
+  scheduling. The first DiT window matches upstream because `pre_kv_cache` is `None`;
+  later windows are not upstream-equivalent without the cache graph. No real-time,
+  low-end, or full-conversion claim is made. See `docs/R1_INTEGRATION.md`.
+
 ## 2026-12-13 R0 documentation reconciliation (Stage 0A, docs only)
 
 - Reconciled stale R0 statements against the closeout audit. No source code, models, ONNX files,
