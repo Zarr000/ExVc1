@@ -53,12 +53,16 @@ def tree_digest(root: Path, skip_dirs: Iterable[str] = ("__pycache__", ".git")) 
     added, removed or modified file (including stray ``__pycache__`` if they are
     *not* skipped). ``__pycache__`` is skipped by default because it is derived
     data; the runners additionally disable bytecode writing.
+
+    Names in ``skip_dirs`` are skipped whether they are directories or regular
+    files: a submodule's ``.git`` is a gitdir-pointer file, not a directory, and
+    must not enter the digest.
     """
     skip = set(skip_dirs)
     entries: list[tuple[str, str]] = []
     for current, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in skip)
-        for name in sorted(files):
+        for name in sorted(f for f in files if f not in skip):
             full = Path(current) / name
             rel = full.relative_to(root).as_posix()
             entries.append((rel, sha256_file(full)))

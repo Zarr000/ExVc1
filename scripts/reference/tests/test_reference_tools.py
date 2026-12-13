@@ -60,6 +60,35 @@ class CommonTests(unittest.TestCase):
             (root / "__pycache__" / "x.pyc").write_bytes(b"\0")
             self.assertEqual(base, _common.tree_digest(root))
 
+    def test_tree_digest_ignores_git_dir(self):
+        """A real ``.git`` directory must not enter the digest."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "a.txt").write_text("one")
+            base = _common.tree_digest(root)
+            (root / ".git").mkdir()
+            (root / ".git" / "config").write_text("[core]\n")
+            self.assertEqual(base, _common.tree_digest(root))
+
+    def test_tree_digest_ignores_gitdir_pointer_file(self):
+        """A submodule's ``.git`` is a gitdir-pointer file, not a directory.
+
+        Excluding only directories let this file into the digest and changed the
+        upstream tree digest from 42 files to 43.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            (root / "src" / "a.py").write_text("print(1)\n")
+            base = _common.tree_digest(root)
+            self.assertEqual(base["file_count"], 1)
+
+            (root / ".git").write_text("gitdir: ../../.git/modules/upstream/MeanVC2\n")
+            after = _common.tree_digest(root)
+
+            self.assertEqual(base, after)
+            self.assertEqual(after["file_count"], 1)
+
     def test_write_json_is_lf_sorted_and_stable(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "x.json"
