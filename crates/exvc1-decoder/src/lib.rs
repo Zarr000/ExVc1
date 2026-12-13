@@ -1,3 +1,9 @@
+pub mod bn_buffer;
+
+pub use bn_buffer::{
+    BnBuffer, BnBufferError, DitPreset, BN_DIM, BN_UP_FRAMES, MAX_COND_WINDOWS_PER_CHUNK,
+};
+
 use ndarray::{Array2, Array3};
 use ort::{session::Session, value::Tensor};
 use std::path::Path;
