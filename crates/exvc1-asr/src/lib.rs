@@ -21,14 +21,19 @@
 //! # Raw BN contract
 //!
 //! [`AsrSession::step`] appends `bn_frames * 256` floats in row-major order:
-//! frame-major, 256 values per frame, in call order. BN interpolation,
-//! `encoder_output_cache` and the DiT-side accumulation are deliberately **not**
-//! implemented here.
+//! frame-major, 256 values per frame, in call order. [`BnInterpolator`] turns
+//! those raw frames into the upstream 16-frame per-chunk BN output, including
+//! the `encoder_output_cache` transition. DiT-side BN accumulation is
+//! deliberately **not** implemented here.
 
 use ort::session::Session;
 use ort::value::{Tensor, TensorRef};
 use std::path::Path;
 use std::sync::OnceLock;
+
+pub mod bn_interp;
+
+pub use bn_interp::{BnInterpolationError, BnInterpolator, BN_FRAME_WIDTH, OUTPUT_FRAMES};
 
 /// ONNX Runtime permits exactly one environment per process. Create it once and
 /// share it, so any number of [`AsrSession`]s can coexist.
