@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use exvc1_asr::AsrSession;
+use exvc1_asr::{AsrPreset, AsrSession, AsrState};
 use exvc1_core::AssetManifest;
 use exvc1_decoder::DitSession;
 use exvc1_speaker::EcapaSession;
@@ -109,17 +109,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(3);
         }
         Commands::AsrProbe { preset } => {
+            // Diagnostic shape/finiteness check only. It is not a stateful parity
+            // test: one all-zero window is run from a fresh state.
             let project_root = std::env::current_dir()?;
-            let preset = preset.parse::<u32>()?;
-            let model = project_root.join(format!("assets/onnx/fastu2pp_{preset}ms.onnx"));
-            let window = if preset == 80 { 11 } else { 19 };
-            let mut session = AsrSession::load(&model)?;
+            let preset_ms = preset.parse::<u32>()?;
+            let (asr_preset, window) = match preset_ms {
+                80 => (AsrPreset::Ms80, AsrPreset::Ms80.window()),
+                160 => (AsrPreset::Ms160, AsrPreset::Ms160.window()),
+                other => return Err(format!("unsupported ASR preset {other}").into()),
+            };
+            let model = project_root
+                .join("assets/onnx")
+                .join(asr_preset.graph_file());
+            let mut session = AsrSession::load(&model, asr_preset)?;
+            let mut state = AsrState::new(asr_preset);
             let fbanks = vec![0.0_f32; window * 80];
-            let bn = session.infer(preset, &fbanks, if preset == 80 { 4 } else { 8 })?;
+            let mut bn = Vec::new();
+            session.step(&mut state, &fbanks, &mut bn)?;
             let frames = bn.len() / 256;
             println!(
-                "ASR ONNX probe: {preset} ms, BN frames={frames}, elements={}",
-                bn.len()
+                "ASR ONNX probe: {preset_ms} ms, BN frames={frames}, elements={}, finite={}, offset_after={}",
+                bn.len(),
+                bn.iter().all(|v| v.is_finite()),
+                state.offset()
             );
         }
         Commands::VocosProbe => {

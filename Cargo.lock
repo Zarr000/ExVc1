@@ -249,6 +249,8 @@ dependencies = [
 name = "exvc1-asr"
 version = "0.1.0"
 dependencies = [
+ "exvc1-audio",
+ "hound",
  "ndarray",
  "ort",
  "thiserror",

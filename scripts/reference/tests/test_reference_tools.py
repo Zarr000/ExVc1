@@ -362,20 +362,38 @@ class OnnxInspectTests(unittest.TestCase):
             self.assertEqual(ga["onnxruntime"]["inputs"][0]["name"], "x")   # real ORT session was created
 
     def test_rust_contract_mismatch_and_match(self):
-        """Reproduces the audit's concern: export-script names vs names the Rust ASR wrapper feeds."""
+        """Reproduces the audit's concern: export-script names vs names the Rust ASR wrapper feeds.
+
+        The stateful ASR wrapper reads all three graph outputs, so a matching graph
+        must declare ``bn``, ``att_out`` and ``cnn_out``.
+        """
+        asr_outputs = ["bn", "att_out", "cnn_out"]
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
+            # Negative: export-script input names do not match what Rust feeds.
             self._graph(d / "fastu2pp_80ms.onnx",
                         ["fbanks", "offset", "req_cache", "att_cache", "cnn_cache"], ["bn", "att_cache_out", "cnn_cache_out"])
-            self._graph(d / "fastu2pp_160ms.onnx", ["fb", "offset", "req", "att", "cnn"], ["bn"])
+            # Positive: correct names for both inputs and the three outputs.
+            self._graph(d / "fastu2pp_160ms.onnx", ["fb", "offset", "req", "att", "cnn"], asr_outputs)
             graphs = {p.name: inspect_onnx.analyse_graph(p) for p in d.glob("*.onnx")}
             findings = {f["graph"]: f for f in inspect_onnx.rust_contract(graphs, _common.ROOT) if f.get("crate") == "exvc1-asr"}
             self.assertEqual(findings["fastu2pp_80ms.onnx"]["status"], "MISMATCH")
             self.assertIn("fb", findings["fastu2pp_80ms.onnx"]["inputs_rust_expects_but_graph_lacks"])
             self.assertEqual(findings["fastu2pp_160ms.onnx"]["status"], "ok")
 
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            # Negative: correct inputs, but the recurrent cache outputs are absent.
+            self._graph(d / "fastu2pp_160ms.onnx", ["fb", "offset", "req", "att", "cnn"], ["bn"])
+            graphs = {p.name: inspect_onnx.analyse_graph(p) for p in d.glob("*.onnx")}
+            findings = {f["graph"]: f for f in inspect_onnx.rust_contract(graphs, _common.ROOT) if f.get("crate") == "exvc1-asr"}
+            missing = findings["fastu2pp_160ms.onnx"]
+            self.assertEqual(missing["status"], "MISMATCH")
+            self.assertEqual(missing["outputs_rust_reads_but_graph_lacks"], ["att_out", "cnn_out"])
+            self.assertEqual(missing["inputs_rust_expects_but_graph_lacks"], [])
+
     def test_rust_name_parser_on_real_sources(self):
-        expect = {"exvc1-asr": (["fb", "offset", "req", "att", "cnn"], ["bn"]),
+        expect = {"exvc1-asr": (["fb", "offset", "req", "att", "cnn"], ["bn", "att_out", "cnn_out"]),
                   "exvc1-decoder": (["x", "t", "r", "cond", "spks", "offset"], ["velocity"]),
                   "exvc1-speaker": (["wavlm_features"], ["speaker_embedding"])}
         for crate, spec in inspect_onnx.RUST_CONSUMERS.items():
