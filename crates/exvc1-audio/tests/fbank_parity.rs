@@ -1,25 +1,6 @@
-//! Numerical parity of the Rust fbank against the upstream torchaudio reference.
-//!
-//! Fixtures are the goldens already committed for the `streaming_v1` profile:
-//!
-//! * input  `tests/fixtures/synthetic_source.wav`
-//! * goldens `reports/streaming_v1/40ms/run_a/fbank/call_0000..0012.npy`
-//!
-//! The goldens are float32 `C`-order `.npy` arrays of shape `(frames, 80)`. A small
-//! reader below parses that exact format; no dependency is added for it.
-//!
-//! Fbank is preset-independent: the 120 ms directory holds byte-identical arrays,
-//! so one configuration covers both presets.
-
 use exvc1_audio::{FbankBank, FbankStream};
 use std::path::{Path, PathBuf};
 
-/// Accept thresholds, justified by measurement rather than guessed.
-///
-/// The torchaudio reference is itself float32: its own f32-versus-f64 output
-/// differs by up to 2.05e-3, and its f32 FFT alone contributes 1.03e-3. An f64
-/// reimplementation of the same algorithm differs from it by 1.21e-3, so that is
-/// the achievable floor for a float32 Rust port.
 const MAX_ABS: f32 = 2e-3;
 const MEAN_ABS: f32 = 1e-4;
 const P99_ABS: f32 = 5e-4;
@@ -31,7 +12,6 @@ fn workspace_root() -> PathBuf {
         .expect("workspace root")
 }
 
-/// Reads a little-endian float32 `C`-order `.npy` file into `(shape, values)`.
 fn read_npy_f32(path: &Path) -> (Vec<usize>, Vec<f32>) {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert_eq!(
@@ -40,6 +20,7 @@ fn read_npy_f32(path: &Path) -> (Vec<usize>, Vec<f32>) {
         "not an NPY file: {}",
         path.display()
     );
+
     let major = bytes[6];
     let (header_len, header_start) = match major {
         1 => (u16::from_le_bytes([bytes[8], bytes[9]]) as usize, 10),
@@ -81,10 +62,6 @@ fn read_npy_f32(path: &Path) -> (Vec<usize>, Vec<f32>) {
     (shape, values)
 }
 
-/// Reads the 16-bit mono WAV fixture and scales it exactly as upstream does.
-///
-/// Upstream: `sf.read(dtype="float32") * (1 << 15)`, which for a 16-bit source is
-/// `int16 / 32768 * 32768`, i.e. the raw int16 values as f32.
 fn read_scaled_samples() -> Vec<f32> {
     let path = workspace_root().join("tests/fixtures/synthetic_source.wav");
     let mut reader = hound::WavReader::open(&path).expect("open fixture");
@@ -117,7 +94,6 @@ fn golden_frames() -> Vec<f32> {
     frames
 }
 
-/// Absolute error distribution over every element of the comparison.
 struct ErrorStats {
     max: f32,
     mean: f32,
@@ -138,7 +114,6 @@ impl ErrorStats {
         let max = errors.iter().copied().fold(0.0_f32, f32::max);
         let mean = errors.iter().sum::<f32>() / errors.len() as f32;
         errors.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
-        // Nearest-rank percentile, 1-based rank `ceil(p * n)`.
         let rank = |p: f64| {
             let index = (p * errors.len() as f64).ceil() as usize;
             errors[index.clamp(1, errors.len()) - 1]
@@ -176,7 +151,6 @@ fn assert_gates(label: &str, stats: &ErrorStats) {
     );
 }
 
-/// Replays the upstream chunk schedule: 2560 samples repeatedly, then the remainder.
 fn upstream_chunks(samples: &[f32]) -> Vec<&[f32]> {
     samples.chunks(2560).collect()
 }
@@ -217,7 +191,6 @@ fn streaming_reproduces_upstream_call_schedule() {
         );
     }
 
-    // 32000 = 12 full chunks of 2560 plus a 1280-sample remainder.
     assert_eq!(per_call.len(), 13, "call count");
     assert_eq!(per_call[0], 14, "first call frames");
     assert_eq!(&per_call[1..12], &[16; 11], "middle calls");
@@ -252,8 +225,6 @@ fn arbitrary_chunk_sizes_produce_identical_frames() {
 
 #[test]
 fn streaming_and_whole_signal_agree_exactly() {
-    // Same code path, same order of operations: this must be bit-identical, not
-    // merely within tolerance, because the frame grid is anchored to sample 0.
     let samples = read_scaled_samples();
     let bank = FbankBank::new(exvc1_audio::FbankConfig::upstream()).expect("bank");
     let mut whole = Vec::new();
@@ -284,7 +255,6 @@ fn repeated_runs_are_deterministic() {
         .expect("second");
     assert_eq!(first, second, "repeat within one bank is not deterministic");
 
-    // A fresh bank must also reproduce the same bytes.
     let fresh = FbankBank::new(exvc1_audio::FbankConfig::upstream()).expect("fresh");
     let mut third = Vec::new();
     fresh

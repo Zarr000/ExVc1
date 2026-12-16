@@ -1,98 +1,37 @@
-//! Upstream-compatible BN time-axis interpolation.
-//!
-//! This reproduces the tail of `_encode_chunk` in
-//! `upstream/MeanVC2/runtime/run_rt.py` (the BN concatenation and
-//! `F.interpolate(..., align_corners=True)` block). One [`BnInterpolator`] owns
-//! the previous raw BN frame for one stream:
-//!
-//! 1. concatenate the raw BN frames of the current chunk;
-//! 2. prepend the cached frame when there is one;
-//! 3. cache the last raw frame of the combined sequence;
-//! 4. linearly interpolate the time axis to 17 points with
-//!    `align_corners=True`;
-//! 5. drop the first point, leaving exactly [`OUTPUT_FRAMES`] frames.
-//!
-//! The state is caller-owned and never global. [`BnInterpolator::reset`] is the
-//! only operation that clears the cache; errors leave both the cache and the
-//! caller's output untouched.
-//!
-//! # Edge cases (taken from upstream)
-//!
-//! * No raw frames at all: upstream returns `None` before touching
-//!   `encoder_output_cache`, so an empty chunk writes nothing and preserves the
-//!   cache.
-//! * A combined sequence shorter than two frames: upstream sets
-//!   `encoder_output_cache` first and then returns `None`, so the single frame
-//!   is cached but no output is produced.
-//!
-//! # Arithmetic
-//!
-//! Positions, the fractional weight and the lerp are evaluated in `f32`, in the
-//! same order as PyTorch's CPU linear interpolation kernel. This matches the
-//! committed goldens bit-for-bit rather than merely within tolerance.
-
-/// Features per BN frame.
 pub const BN_FRAME_WIDTH: usize = 256;
 
-/// Frames produced for every eligible chunk (`vc_chunk` upstream).
 pub const OUTPUT_FRAMES: usize = 16;
 
-/// Interpolated points on the time axis before the first one is dropped.
 const OUTPUT_POINTS: usize = OUTPUT_FRAMES + 1;
 
-/// Errors produced by [`BnInterpolator::process_chunk`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum BnInterpolationError {
     #[error("BN input length {got} is not a whole number of frames of {BN_FRAME_WIDTH} features")]
     RaggedInput { got: usize },
 }
 
-/// Per-stream interpolation state: the previous raw BN frame, if any.
-///
-/// The struct is plain data; none of its methods borrow or mutate global state,
-/// so independent streams can hold independent interpolators.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BnInterpolator {
     encoder_output_cache: Option<[f32; BN_FRAME_WIDTH]>,
 }
 
 impl BnInterpolator {
-    /// Creates an interpolator with no previous frame.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Drops the cached previous frame.
-    ///
-    /// This is the only way the cache returns to its initial state. It is never
-    /// called implicitly, including after an error.
     pub fn reset(&mut self) {
         self.encoder_output_cache = None;
     }
 
-    /// Whether a previous raw BN frame is currently cached.
     pub fn has_cached_frame(&self) -> bool {
         self.encoder_output_cache.is_some()
     }
 
-    /// The cached previous raw BN frame, when present.
     pub fn cached_frame(&self) -> Option<&[f32; BN_FRAME_WIDTH]> {
         self.encoder_output_cache.as_ref()
     }
 
-    /// Interpolates one chunk of raw BN frames.
-    ///
-    /// `bn_frames` is row-major `[N, 256]`: frame-major, 256 features per frame.
-    /// `output` is appended to, never replaced, so an empty or single-frame
-    /// chunk leaves any existing contents alone. A successful interpolation
-    /// appends exactly `16 * 256` values.
-    ///
-    /// Returns the number of frames appended: [`OUTPUT_FRAMES`] on success, or
-    /// `0` when upstream would return `None` (no raw frames, or fewer than two
-    /// combined frames).
-    ///
-    /// A length that is not a multiple of [`BN_FRAME_WIDTH`] is rejected before
-    /// the cache or `output` is touched.
     pub fn process_chunk(
         &mut self,
         bn_frames: &[f32],
@@ -106,30 +45,20 @@ impl BnInterpolator {
 
         let raw_frames = bn_frames.len() / BN_FRAME_WIDTH;
         if raw_frames == 0 {
-            // Upstream: `if not bns: return None`, before the cache is read or
-            // written. There is nothing to interpolate and nothing to cache.
             return Ok(0);
         }
 
-        // Keep the old cache for interpolation, then replace it with the last
-        // raw frame. Upstream concatenates first, caches `bn[:, -1:, :]` of the
-        // combined sequence, and only then interpolates; the combined sequence
-        // still contains the *old* cached frame at index 0.
         let previous = self.encoder_output_cache;
         let last_raw = (raw_frames - 1) * BN_FRAME_WIDTH;
         let mut last_frame = [0.0; BN_FRAME_WIDTH];
         last_frame.copy_from_slice(&bn_frames[last_raw..last_raw + BN_FRAME_WIDTH]);
         self.encoder_output_cache = Some(last_frame);
 
-        // Upstream: `if bn.shape[1] >= 2: ... else: bn_up = None`. A lone
-        // combined frame is cached but emits nothing.
         let combined_frames = raw_frames + usize::from(previous.is_some());
         if combined_frames < 2 {
             return Ok(0);
         }
 
-        // Index `0` of the combined sequence is the previous cached frame when
-        // one was present; the rest are the chunk's raw frames.
         let previous_frame = previous.as_ref();
         let frame = |index: usize| -> &[f32] {
             match previous_frame {
@@ -145,8 +74,6 @@ impl BnInterpolator {
             }
         };
 
-        // PyTorch `align_corners=True`: scale = (input - 1) / (output - 1),
-        // source = scale * output_index, all in the tensor's f32 arithmetic.
         let scale = (combined_frames - 1) as f32 / (OUTPUT_POINTS - 1) as f32;
         output.reserve(OUTPUT_FRAMES * BN_FRAME_WIDTH);
         for point in 1..=OUTPUT_FRAMES {
@@ -203,8 +130,6 @@ mod tests {
         assert_eq!(appended, OUTPUT_FRAMES);
         assert_eq!(output.len(), OUTPUT_FRAMES * BN_FRAME_WIDTH);
 
-        // align_corners=True with L=2: output j uses source j/16, and point 0
-        // (exactly the first frame) is discarded.
         for point in 1..=OUTPUT_FRAMES {
             let weight = point as f32 / OUTPUT_FRAMES as f32;
             for feature in 0..BN_FRAME_WIDTH {
@@ -214,7 +139,6 @@ mod tests {
             }
         }
 
-        // The last emitted point is exactly the second frame.
         assert_eq!(
             &output[(OUTPUT_FRAMES - 1) * BN_FRAME_WIDTH..],
             second.as_slice()
@@ -278,7 +202,6 @@ mod tests {
         assert_eq!(second_output.len(), OUTPUT_FRAMES * BN_FRAME_WIDTH);
         assert_eq!(interpolator.cached_frame(), Some(&third));
 
-        // The second chunk interpolates [second, third], not [third, third].
         for point in 1..=OUTPUT_FRAMES {
             let weight = point as f32 / OUTPUT_FRAMES as f32;
             for feature in 0..BN_FRAME_WIDTH {
@@ -330,7 +253,6 @@ mod tests {
         assert!(!left.has_cached_frame());
         assert_eq!(right.cached_frame(), Some(&second));
 
-        // The cache of `right` must not leak into `left`.
         let mut left_output = Vec::new();
         assert_eq!(left.process_chunk(&second, &mut left_output).unwrap(), 0);
         assert!(left_output.is_empty());

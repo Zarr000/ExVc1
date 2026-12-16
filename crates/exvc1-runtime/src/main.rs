@@ -109,8 +109,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(3);
         }
         Commands::AsrProbe { preset } => {
-            // Diagnostic shape/finiteness check only. It is not a stateful parity
-            // test: one all-zero window is run from a fresh state.
             let project_root = std::env::current_dir()?;
             let preset_ms = preset.parse::<u32>()?;
             let (asr_preset, window) = match preset_ms {

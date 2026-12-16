@@ -1,24 +1,3 @@
-//! R1 runtime integration for the native streaming path.
-//!
-//! One [`VcSession`] owns every per-stream stateful component:
-//!
-//! ```text
-//! scaled samples
-//!   -> FbankStream
-//!   -> AsrSession + AsrState
-//!   -> BnInterpolator
-//!   -> BnBuffer
-//!   -> ConditionWindow
-//!   -> DitOde / DitSession
-//! ```
-//!
-//! The session stops at the DiT boundary. It does not own a vocoder, speaker
-//! embedding model, audio device, or KV cache. The caller supplies a speaker
-//! embedding at load time and a raw noise draw for each DiT condition window.
-//!
-//! File mode drains the residual BN buffer with [`VcSession::flush_eof`]. Drop
-//! does not flush. Realtime callers must not call `flush_eof`.
-
 use exvc1_asr::{AsrError, AsrPreset, AsrSession, AsrState, BnInterpolationError, BnInterpolator};
 use exvc1_audio::fbank::NUM_MEL_BINS;
 use exvc1_audio::{AudioError, FbankStream};
@@ -28,16 +7,10 @@ use exvc1_decoder::{
 };
 use std::path::Path;
 
-/// Speaker embedding width expected by the DiT graph.
 pub const SPEAKER_DIM: usize = 256;
 
-/// Samples in one upstream streaming chunk (160 ms at 16 kHz).
 pub const SAMPLE_CHUNK: usize = 2560;
 
-/// Maps a DiT/VC preset to the ASR graph upstream selects for it.
-///
-/// The 40 ms VC preset uses the 80 ms ASR graph; the 120 ms VC preset uses the
-/// 160 ms graph. Never derive this from the ASR enum name alone.
 pub const fn asr_preset_for(preset: DitPreset) -> AsrPreset {
     match preset {
         DitPreset::Ms40 => AsrPreset::Ms80,
@@ -45,7 +18,6 @@ pub const fn asr_preset_for(preset: DitPreset) -> AsrPreset {
     }
 }
 
-/// ONNX file name for a preset's no-cache DiT graph.
 pub const fn dit_graph_file(preset: DitPreset) -> &'static str {
     match preset {
         DitPreset::Ms40 => "dit_40ms_no_cache.onnx",
@@ -53,7 +25,6 @@ pub const fn dit_graph_file(preset: DitPreset) -> &'static str {
     }
 }
 
-/// Errors from the integrated streaming session.
 #[derive(Debug, thiserror::Error)]
 pub enum VcError {
     #[error(transparent)]
@@ -85,12 +56,6 @@ pub enum VcError {
     UnexpectedInterpolation { got: usize, expected: usize },
 }
 
-/// One DiT condition window produced by [`VcSession`].
-///
-/// Normal windows have exactly [`DitPreset::cond_frames`] frames. A file-mode
-/// EOF window can be shorter only if the buffer was in an unusual state that is
-/// not reachable through the public 16-frame producer; [`VcSession::vc_step`]
-/// rejects such a window explicitly rather than padding or truncating it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConditionWindow {
     preset: DitPreset,
@@ -99,10 +64,6 @@ pub struct ConditionWindow {
 }
 
 impl ConditionWindow {
-    /// Builds a window from row-major `[frames, 256]` values.
-    ///
-    /// The length must be a non-zero whole number of BN frames. The frame count
-    /// is derived from the length; callers cannot claim a different shape.
     pub fn new(preset: DitPreset, values: Vec<f32>) -> Result<Self, VcError> {
         if values.is_empty() || values.len() % BN_DIM != 0 {
             return Err(VcError::MalformedCondition { got: values.len() });
@@ -142,22 +103,15 @@ impl ConditionWindow {
     }
 }
 
-/// What one [`VcSession::push_scaled_samples`] call did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ChunkSummary {
-    /// Fbank frames produced by this call.
     pub fbank_frames: usize,
-    /// Sliding-window ASR calls performed by this call.
     pub asr_calls: usize,
-    /// Raw BN frames appended by those ASR calls.
     pub raw_bn_frames: usize,
-    /// Interpolated frames produced (`0` or [`BN_UP_FRAMES`]).
     pub interpolated_frames: usize,
-    /// Condition windows appended to the caller's output.
     pub windows_added: usize,
 }
 
-/// One per-stream native R1 pipeline.
 pub struct VcSession {
     preset: DitPreset,
     asr_preset: AsrPreset,
@@ -177,15 +131,6 @@ pub struct VcSession {
 }
 
 impl VcSession {
-    /// Loads the ASR and no-cache DiT graphs for `preset`.
-    ///
-    /// `onnx_dir` is the directory containing `fastu2pp_*.onnx` and
-    /// `dit_*_no_cache.onnx` (the repository uses `assets/onnx`). The speaker
-    /// embedding must be the 256-float output of the speaker encoder; this R1
-    /// session does not run WavLM/ECAPA.
-    ///
-    /// Both graphs are loaded into the process-wide ONNX Runtime environment so
-    /// that a session can coexist with other sessions in the same process.
     pub fn load(onnx_dir: &Path, preset: DitPreset, speaker: &[f32]) -> Result<Self, VcError> {
         if speaker.len() != SPEAKER_DIM {
             return Err(VcError::InvalidSpeakerLength { got: speaker.len() });
@@ -259,27 +204,6 @@ impl VcSession {
         self.fbank_leftover.len() / 80
     }
 
-    /// Feeds one chunk of x32768-domain samples.
-    ///
-    /// This method implements the upstream chunk ordering:
-    ///
-    /// 1. fbank over the carried samples;
-    /// 2. return before ASR if fewer than 400 padded samples produced no frame;
-    /// 3. ASR over the carried fbank frames;
-    /// 4. return before interpolation if the ASR produced no BN frames;
-    /// 5. interpolate, append all 16 frames to the BN buffer;
-    /// 6. consume at most four normal condition windows.
-    ///
-    /// Chunk boundaries are part of the upstream contract. Each call performs at
-    /// most one 16-frame interpolation, regardless of how many BN frames its ASR
-    /// calls produced. The `streaming_v1` fixtures use the 2560-sample file-mode
-    /// chunks in [`SAMPLE_CHUNK`]; other sizes are valid for realtime callers but
-    /// change interpolation grouping and therefore the condition stream.
-    ///
-    /// Windows are appended to `windows`, never replaced. A chunk with no new
-    /// ASR calls performs no buffer drain, even if the buffer already contains a
-    /// ready window. Condition windows are removed from the buffer before the
-    /// caller invokes [`VcSession::vc_step`], matching upstream failure semantics.
     pub fn push_scaled_samples(
         &mut self,
         samples: &[f32],
@@ -295,10 +219,6 @@ impl VcSession {
             ..ChunkSummary::default()
         };
 
-        // Upstream `_encode_chunk` returns before the ASR stage when the padded
-        // sample chunk is shorter than one frame. FbankStream produces a frame
-        // exactly when that gate is crossed, so no ASR call means no offset
-        // change, no frame-cache change, and no buffer drain.
         if fbank_frames == 0 {
             return Ok(summary);
         }
@@ -324,8 +244,6 @@ impl VcSession {
         summary.raw_bn_frames = chunk.bn_frames;
 
         if chunk.bn_frames == 0 {
-            // Upstream returns `None` here before touching `encoder_output_cache`
-            // or the BN buffer.
             return Ok(summary);
         }
 
@@ -362,11 +280,6 @@ impl VcSession {
         Ok(summary)
     }
 
-    /// Drains the residual BN buffer exactly as upstream `process_file`.
-    ///
-    /// Returns the number of windows appended. Repeated calls return `0` once
-    /// the buffer is empty. This is file-mode only; do not call it from realtime
-    /// code, because upstream realtime drops the residual buffer.
     pub fn flush_eof(&mut self, windows: &mut Vec<ConditionWindow>) -> Result<usize, VcError> {
         let mut added = 0;
         loop {
@@ -386,16 +299,6 @@ impl VcSession {
         Ok(added)
     }
 
-    /// Runs the DiT ODE for one already-consumed condition window.
-    ///
-    /// `noise` is the caller's raw `[cond_frames, 80]` draw for this window. The
-    /// method returns the final ODE state `[cond_frames, 80]`; its first
-    /// `chunk_size` rows are the mel input. The `DitOde` noise cache and offset
-    /// are advanced exactly as upstream `_vc_step`.
-    ///
-    /// A window whose frame count is not the preset's normal condition length is
-    /// rejected explicitly. The window has already been consumed from the BN
-    /// buffer, so an inference failure does not restore it.
     pub fn vc_step(
         &mut self,
         window: &ConditionWindow,
@@ -418,11 +321,6 @@ impl VcSession {
         Ok(self.dit.step(window.values(), noise, &self.speaker)?)
     }
 
-    /// Resets every stateful component owned by this stream.
-    ///
-    /// This resets the fbank sample cache, the ASR attention/convolution caches
-    /// and offset, the BN interpolation cache, the BN buffer, and the DiT offset
-    /// and noise cache. It does not change the preset or speaker embedding.
     pub fn reset(&mut self) {
         self.fbank.reset();
         self.fbank_leftover.clear();

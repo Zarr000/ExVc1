@@ -1,17 +1,6 @@
-//! Direct DiT no-cache graph parity against the exported component fixtures.
-//!
-//! `scripts/export_dit_probe.py` records the inputs and the PyTorch velocity for
-//! one point (`t = 1`, `r = 0`, `offset = 0`). These fixtures are independent of
-//! the `streaming_v1` conditions: they prove the graph wrapper and tensor shapes
-//! before the BN-buffer/runtime integration is exercised.
-//!
-//! Both graphs are loaded into one ONNX Runtime environment because ONNX Runtime
-//! permits exactly one environment per process.
-
 use exvc1_decoder::{DitPreset, DitSession};
 use std::path::{Path, PathBuf};
 
-/// Gate for the exported velocity fixture. The measured errors are ~2e-6.
 const VELOCITY_TOL: f32 = 1e-5;
 
 fn workspace_root() -> PathBuf {

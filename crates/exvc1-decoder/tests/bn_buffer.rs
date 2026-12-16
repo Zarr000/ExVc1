@@ -1,13 +1,3 @@
-//! Contract and golden-parity tests for the native DiT BN buffer.
-//!
-//! The normal-path replay consumes the recorded `bn_up` chunks in chunk order,
-//! limits each chunk to four pops, and compares every emitted window against
-//! the corresponding two rows of `dit/cond.npy` (both ODE calls reuse `cond`).
-//! The file-mode replay then drains the residual buffer with `pop_eof` and
-//! compares the final windows against the remaining rows.
-//!
-//! The buffer only copies frames, so comparisons are exact (`max_abs == 0.0`).
-
 use exvc1_decoder::{
     BnBuffer, BnBufferError, DitPreset, BN_DIM, BN_UP_FRAMES, MAX_COND_WINDOWS_PER_CHUNK,
 };
@@ -28,7 +18,6 @@ fn run_dir(preset: DitPreset) -> PathBuf {
     workspace_root().join(run)
 }
 
-/// Reads a little-endian float32 `C`-order `.npy` file into `(shape, values)`.
 fn read_npy_f32(path: &Path) -> (Vec<usize>, Vec<f32>) {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert_eq!(
@@ -149,11 +138,6 @@ struct NormalReplay {
     golden_rows: usize,
 }
 
-/// Runs the normal streaming path over the recorded chunks.
-///
-/// Chunk files are named by upstream chunk index, so the 120 ms run legitimately
-/// starts at `call_0001`. A missing file represents `bn_up is None`; the caller
-/// pushes an empty slice and does not drain that chunk.
 fn replay_normal(preset: DitPreset) -> NormalReplay {
     let dir = run_dir(preset);
     let cond_frames = preset.cond_frames();
@@ -200,7 +184,6 @@ fn replay_normal(preset: DitPreset) -> NormalReplay {
                 0,
                 "{preset:?} chunk {chunk}: empty push"
             );
-            // Upstream returns before the drain loop when `bn_up` is None.
         }
     }
 
@@ -247,7 +230,6 @@ fn replay_normal(preset: DitPreset) -> NormalReplay {
     }
 }
 
-/// Emits and validates one file-mode EOF window against the next two rows.
 fn pop_eof_and_compare(replay: &mut NormalReplay, expected_frames: usize) {
     let start = replay.output.len();
     let frames = replay
@@ -389,9 +371,6 @@ fn empty_push_is_a_noop() {
 
 #[test]
 fn empty_chunk_does_not_drain_a_ready_buffer() {
-    // Constructed caller state: a ready buffer followed by an empty push.
-    // Upstream returns before the drain loop, so the caller must skip
-    // `pop_cond` for that chunk even though frames are available.
     let mut buffer = BnBuffer::new(DitPreset::Ms40);
     buffer.push_bn_up(&numbered_frames(BN_UP_FRAMES)).unwrap();
     assert_eq!(buffer.push_bn_up(&[]).unwrap(), 0);
@@ -548,9 +527,6 @@ fn first_push_window_counts_match_presets() {
 
 #[test]
 fn caller_caps_normal_pops_at_four_per_push() {
-    // Constructed backlog: four pushes without draining, so more than four
-    // windows are available. This ordering is not normal streaming; it proves
-    // the caller-side cap stops after four successful pops.
     let mut buffer = BnBuffer::new(DitPreset::Ms40);
     for _ in 0..4 {
         buffer.push_bn_up(&numbered_frames(BN_UP_FRAMES)).unwrap();
@@ -637,7 +613,6 @@ fn dropping_non_empty_buffer_does_not_flush() {
     {
         let mut buffer = BnBuffer::new(DitPreset::Ms40);
         buffer.push_bn_up(&numbered_frames(BN_UP_FRAMES)).unwrap();
-        // No `pop_eof` and no custom Drop: dropping must not emit a window.
     }
     assert!(output.is_empty());
 }

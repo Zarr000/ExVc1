@@ -65,6 +65,16 @@
       "size": 71263265,
       "sha256": "FE426B9A147E05D8B66C9CC7AA268E1E713DBA66967196697ACD40C123F848FD"
     },
+    "dit_40ms_cache_v2_onnx": {
+      "filename": "../onnx/dit_40ms_cache_v2.onnx",
+      "size": 53839659,
+      "sha256": "48164B306A563CA659D9734E5F7649C21776654DB85946FFD2CEE6317DF94342"
+    },
+    "dit_120ms_cache_v2_onnx": {
+      "filename": "../onnx/dit_120ms_cache_v2.onnx",
+      "size": 53839659,
+      "sha256": "F18F1A40B6516FD5DE2A43B68D8E518ED48E8BDFE3D0B4BA07F7C7F6C3A7158E"
+    },
     "ecapa_only_onnx": {
       "filename": "../onnx/ecapa_only.onnx",
       "size": 33763609,

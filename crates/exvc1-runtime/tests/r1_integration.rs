@@ -1,29 +1,13 @@
-//! R1 integration tests: Fbank → ASR → BN interpolation → BN buffer → DiT.
-//!
-//! The raw-audio replay uses the committed `streaming_v1` goldens. Python and
-//! Rust differ numerically in fbank/ASR, so the raw-audio condition comparison
-//! has a measured tolerance. The exact condition contract is covered separately
-//! by replaying the recorded `bn_up` chunks through `BnBuffer` without any
-//! approximation, and by the existing exact WS3/WS4B tests.
-//!
-//! Model-backed tests are serialized to keep peak memory bounded: each session
-//! loads an ASR graph and a 71 MB DiT graph.
-
 use exvc1::{asr_preset_for, ConditionWindow, VcError, VcSession, SAMPLE_CHUNK};
 use exvc1_asr::{AsrPreset, BN_FRAME_WIDTH};
 use exvc1_decoder::{BnBuffer, DitPreset, BN_DIM, BN_UP_FRAMES, MAX_COND_WINDOWS_PER_CHUNK};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// One model-backed test at a time; ONNX Runtime sessions are large.
 static SERIAL: Mutex<()> = Mutex::new(());
 
-/// Raw-audio condition tolerance. ASR BN already differs from the recorded
-/// PyTorch oracle by ~1e-5 on recorded fbank, and the existing fbank→ASR gate is
-/// 2e-4; linear interpolation does not amplify that scale.
 const RAW_COND_TOL: f32 = 2e-4;
 
-/// First-step DiT mel tolerance. The ONNX velocity probe is ~2e-6.
 const DIT_MEL_TOL: f32 = 1e-5;
 
 fn serial() -> std::sync::MutexGuard<'static, ()> {
@@ -141,7 +125,6 @@ fn cond_row(golden: &[f32], row: usize, cond_frames: usize) -> &[f32] {
     &golden[row * stride..(row + 1) * stride]
 }
 
-/// Runs all 13 upstream chunks through one session and returns the windows.
 fn replay_raw_audio(session: &mut VcSession, windows: &mut Vec<ConditionWindow>) {
     let samples = read_scaled_fixture();
     for (index, chunk) in samples.chunks(SAMPLE_CHUNK).enumerate() {
@@ -186,9 +169,6 @@ fn first_dit_step(
         .expect("first DiT step")
 }
 
-// ---------------------------------------------------------------------------
-// Exact buffer boundary
-// ---------------------------------------------------------------------------
 
 #[test]
 fn recorded_bn_up_replays_to_exact_conditions() {
@@ -201,8 +181,6 @@ fn recorded_bn_up_replays_to_exact_conditions() {
 
         let mut buffer = BnBuffer::new(preset);
         let mut conditions = Vec::new();
-        // The 120 ms stream produces no `bn_up` for its first audio chunk, so
-        // its recorded files start at call_0001.
         let first_chunk = if preset == DitPreset::Ms40 { 0 } else { 1 };
         let last_chunk = 13;
 
@@ -233,10 +211,6 @@ fn recorded_bn_up_replays_to_exact_conditions() {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Raw-audio pipeline
-// ---------------------------------------------------------------------------
 
 #[test]
 fn ms40_raw_pipeline_matches_conditions_and_dit() {
@@ -289,9 +263,6 @@ fn ms40_raw_pipeline_matches_conditions_and_dit() {
     assert!(session.bn_buffer().is_empty());
     assert_eq!(session.flush_eof(&mut Vec::new()).unwrap(), 0);
 
-    // The first recorded DiT step has no past KV and therefore matches the
-    // no-cache graph. Later steps use upstream's KV cache, which R1 does not
-    // implement, so only the first mel is compared.
     let x = first_dit_step(&mut session, &windows, preset);
     assert_eq!(x.len(), 8 * 80);
     assert!(x.iter().all(|value| value.is_finite()));
@@ -350,9 +321,6 @@ fn ms120_raw_pipeline_matches_conditions_and_dit() {
     assert!(mel_err <= DIT_MEL_TOL, "mel {mel_err:.4e}");
     assert_eq!(session.dit_offset(), 12);
 
-    // The unreachable-through-`push_bn_up` EOF branch has shape
-    // `chunk_size < T < cond_frames`: 12 frames emitted plus 2 future frames.
-    // It is preserved by the buffer and rejected explicitly here, never padded.
     let short = ConditionWindow::new(DitPreset::Ms120, vec![0.0; 14 * 256]).unwrap();
     let error = session
         .vc_step(&short, &vec![0.0; 14 * 80])
@@ -368,9 +336,6 @@ fn ms120_raw_pipeline_matches_conditions_and_dit() {
     assert_eq!(session.dit_offset(), 12);
 }
 
-// ---------------------------------------------------------------------------
-// Statefulness, empty input, reset, isolation
-// ---------------------------------------------------------------------------
 
 #[test]
 fn empty_chunk_does_not_drain_a_ready_buffer() {
@@ -386,7 +351,6 @@ fn empty_chunk_does_not_drain_a_ready_buffer() {
     assert_eq!(summary.windows_added, 3);
     assert_eq!(session.bn_buffer().len(), 4);
 
-    // 30 samples complete no new frame: upstream returns before ASR.
     let before = windows.len();
     let summary = session
         .push_scaled_samples(&samples[SAMPLE_CHUNK..SAMPLE_CHUNK + 30], &mut windows)
@@ -397,8 +361,6 @@ fn empty_chunk_does_not_drain_a_ready_buffer() {
     assert_eq!(windows.len(), before);
     assert_eq!(session.bn_buffer().len(), 4);
 
-    // 100 more samples produce one fbank frame, but not enough for an ASR
-    // window; the buffer must still not drain.
     let summary = session
         .push_scaled_samples(
             &samples[SAMPLE_CHUNK + 30..SAMPLE_CHUNK + 130],
@@ -430,7 +392,6 @@ fn reset_clears_all_state_and_replays_identically() {
         .all(|v| *v == 0.0));
     assert!(session.interpolator().has_cached_frame());
 
-    // Advance the DiT state so the reset has something to clear there too.
     let (_, noise) = read_npy_f32(&run_dir(DitPreset::Ms40).join("noise.npy"));
     session
         .vc_step(&first_windows[0], &noise[..8 * 80])
@@ -472,8 +433,6 @@ fn short_stream_below_one_frame_is_inert() {
     let samples = read_scaled_fixture();
     let mut windows = Vec::new();
 
-    // 399 samples cannot complete the 400-sample first frame, so upstream
-    // caches them and returns before the ASR stage.
     let summary = session
         .push_scaled_samples(&samples[..399], &mut windows)
         .expect("short stream");
@@ -484,8 +443,6 @@ fn short_stream_below_one_frame_is_inert() {
     assert!(session.bn_buffer().is_empty());
     assert_eq!(session.asr_state().offset(), AsrPreset::Ms80.offset_init());
 
-    // One more sample completes a single frame. That is still far below the
-    // 11-frame ASR window, so the frame is carried and no BN is produced.
     let summary = session
         .push_scaled_samples(&samples[399..400], &mut windows)
         .expect("one-frame stream");
@@ -521,8 +478,6 @@ fn four_window_cap_is_enforced_per_chunk() {
     assert_eq!(windows.len(), 7);
     assert_eq!(session.bn_buffer().len(), 4);
 
-    // The cap is per pushed chunk: a chunk with no new BN must not use up the
-    // remaining capacity by draining the already-ready buffer.
     let third = session
         .push_scaled_samples(
             &samples[2 * SAMPLE_CHUNK..2 * SAMPLE_CHUNK + 30],
@@ -570,9 +525,6 @@ fn independent_sessions_do_not_share_state() {
     assert_eq!(second_windows.len(), 7);
 }
 
-// ---------------------------------------------------------------------------
-// Error behavior and EOF boundary
-// ---------------------------------------------------------------------------
 
 #[test]
 fn failure_after_consumption_does_not_roll_back_the_buffer() {
@@ -586,9 +538,6 @@ fn failure_after_consumption_does_not_roll_back_the_buffer() {
     assert_eq!(windows.len(), 3);
     assert_eq!(session.bn_buffer().len(), 4);
 
-    // A short condition is a valid upstream buffer state but is not accepted by
-    // the fixed-length R1 DiT path. This is the `chunk_size < T < cond_frames`
-    // shape that `pop_eof` preserves rather than padding.
     let short = ConditionWindow::new(DitPreset::Ms40, vec![0.0; 6 * 256]).unwrap();
     assert_eq!(short.frames(), 6);
     let error = session
@@ -605,7 +554,6 @@ fn failure_after_consumption_does_not_roll_back_the_buffer() {
     assert_eq!(session.bn_buffer().len(), 4);
     assert_eq!(session.dit_offset(), 0);
 
-    // A window from the other preset is rejected before any DiT state changes.
     let wrong_preset = ConditionWindow::new(DitPreset::Ms120, vec![0.0; 16 * 256]).unwrap();
     let error = session
         .vc_step(&wrong_preset, &vec![0.0; 16 * 80])
@@ -619,8 +567,6 @@ fn failure_after_consumption_does_not_roll_back_the_buffer() {
     ));
     assert_eq!(session.dit_offset(), 0);
 
-    // Invalid noise length is rejected before the DiT state advances, but the
-    // real condition window is already gone from the buffer.
     let error = session
         .vc_step(&windows[0], &[0.0; 3])
         .expect_err("wrong noise length must fail");
@@ -648,13 +594,10 @@ fn eof_is_explicit_and_realtime_drop_does_not_flush() {
         .push_scaled_samples(&samples[..SAMPLE_CHUNK], &mut windows)
         .expect("chunk");
 
-    // A realtime-style drop discards the residual buffer without appending a
-    // window. There is no Drop implementation and no implicit flush.
     let before_drop = windows.len();
     drop(session);
     assert_eq!(windows.len(), before_drop);
 
-    // File mode must ask for the EOF window explicitly.
     let mut session = load_session(DitPreset::Ms40);
     let mut windows = Vec::new();
     session

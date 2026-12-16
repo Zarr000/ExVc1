@@ -1,31 +1,3 @@
-//! Stateful Fast-U2++ ASR frontend backed by ONNX Runtime.
-//!
-//! This reproduces the streaming encoder path of upstream MeanVC2
-//! (`upstream/MeanVC2/runtime/run_rt.py::_encode_chunk`, lines 170-242). The
-//! recurrent attention and convolution caches produced by one call are the inputs
-//! of the next call; they are **never** re-zeroed between calls.
-//!
-//! # Ownership
-//!
-//! [`AsrState`] owns the recurrent caches and the offset, and is passed to
-//! [`AsrSession::step`] by mutable reference. There is no global state, so any
-//! number of independent sessions can run concurrently on separate states.
-//!
-//! # Preset naming
-//!
-//! The upstream runtime's `40ms` preset selects the **80 ms** ASR graph and its
-//! `120ms` preset selects the **160 ms** graph. [`AsrPreset::Ms80`] and
-//! [`AsrPreset::Ms160`] name the graph, not the runtime preset, to keep that
-//! distinction unambiguous.
-//!
-//! # Raw BN contract
-//!
-//! [`AsrSession::step`] appends `bn_frames * 256` floats in row-major order:
-//! frame-major, 256 values per frame, in call order. [`BnInterpolator`] turns
-//! those raw frames into the upstream 16-frame per-chunk BN output, including
-//! the `encoder_output_cache` transition. DiT-side BN accumulation is
-//! deliberately **not** implemented here.
-
 use ort::session::Session;
 use ort::value::{Tensor, TensorRef};
 use std::path::Path;
@@ -35,8 +7,6 @@ pub mod bn_interp;
 
 pub use bn_interp::{BnInterpolationError, BnInterpolator, BN_FRAME_WIDTH, OUTPUT_FRAMES};
 
-/// ONNX Runtime permits exactly one environment per process. Create it once and
-/// share it, so any number of [`AsrSession`]s can coexist.
 fn shared_environment() -> Result<&'static ort::environment::Environment, ort::Error> {
     static ENV: OnceLock<Result<ort::environment::Environment, ort::Error>> = OnceLock::new();
     ENV.get_or_init(|| ort::init().with_name("exvc1").build())
@@ -44,24 +14,13 @@ fn shared_environment() -> Result<&'static ort::environment::Environment, ort::E
         .map_err(|error| ort::Error::new(error.to_string()))
 }
 
-/// Returns the process-wide ONNX Runtime environment used by this crate.
-///
-/// ONNX Runtime permits exactly one environment per process. Other crates that
-/// need to load a graph into the same process (for example the DiT session) must
-/// use this environment rather than calling `ort::init()` themselves.
 pub fn ort_environment() -> Result<&'static ort::environment::Environment, AsrError> {
     shared_environment().map_err(AsrError::Ort)
 }
 
-/// Number of mel bins in one fbank frame.
 const MEL_BINS: usize = 80;
-/// Width of one BN frame.
 const BN_WIDTH: usize = 256;
 
-/// Which Fast-U2++ graph a session reproduces.
-///
-/// `Ms80` is the graph upstream selects for its `40ms` runtime preset; `Ms160` is
-/// the graph for its `120ms` preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AsrPreset {
     Ms80,
@@ -69,7 +28,6 @@ pub enum AsrPreset {
 }
 
 impl AsrPreset {
-    /// Fbank frames per sliding window.
     pub const fn window(self) -> usize {
         match self {
             Self::Ms80 => 11,
@@ -77,7 +35,6 @@ impl AsrPreset {
         }
     }
 
-    /// Fbank frames advanced per call.
     pub const fn stride(self) -> usize {
         match self {
             Self::Ms80 => 8,
@@ -85,7 +42,6 @@ impl AsrPreset {
         }
     }
 
-    /// Attention cache frame count (`req`, and also the required `att_frames`).
     pub const fn req_cache(self) -> usize {
         match self {
             Self::Ms80 => 4,
@@ -93,7 +49,6 @@ impl AsrPreset {
         }
     }
 
-    /// Offset at the start of a session.
     pub const fn offset_init(self) -> i64 {
         match self {
             Self::Ms80 => 4,
@@ -101,7 +56,6 @@ impl AsrPreset {
         }
     }
 
-    /// Offset increment applied after every call.
     pub const fn offset_step(self) -> i64 {
         match self {
             Self::Ms80 => 2,
@@ -109,7 +63,6 @@ impl AsrPreset {
         }
     }
 
-    /// BN frames produced by one call.
     pub const fn bn_frames(self) -> usize {
         match self {
             Self::Ms80 => 2,
@@ -117,7 +70,6 @@ impl AsrPreset {
         }
     }
 
-    /// ONNX asset file name for this preset.
     pub const fn graph_file(self) -> &'static str {
         match self {
             Self::Ms80 => "fastu2pp_80ms.onnx",
@@ -125,12 +77,10 @@ impl AsrPreset {
         }
     }
 
-    /// Floats in one attention cache, `6 * 4 * req * 128`.
     pub const fn att_len(self) -> usize {
         6 * 4 * self.req_cache() * 128
     }
 
-    /// Floats in one convolution cache, `6 * 1 * 256 * 8`.
     pub const fn cnn_len(self) -> usize {
         6 * BN_WIDTH * 8
     }
@@ -159,11 +109,6 @@ pub enum AsrError {
     },
 }
 
-/// Recurrent ASR state.
-///
-/// Caches start at zero exactly once, in [`AsrState::new`]. After that they carry
-/// the model's own outputs from call to call. [`AsrState::reset`] is the only way
-/// they return to zero, and it is never called implicitly.
 #[derive(Debug, Clone)]
 pub struct AsrState {
     preset: AsrPreset,
@@ -173,7 +118,6 @@ pub struct AsrState {
 }
 
 impl AsrState {
-    /// Creates zeroed caches at the preset's initial offset.
     pub fn new(preset: AsrPreset) -> Self {
         Self {
             preset,
@@ -183,11 +127,6 @@ impl AsrState {
         }
     }
 
-    /// Restores a state at a previously recorded offset.
-    ///
-    /// Intended for resuming a checkpointed session. Caches start zeroed, so this
-    /// only restores the offset position; the caller is responsible for not using
-    /// it to skip calls whose caches would matter.
     pub fn with_offset(preset: AsrPreset, offset: i64) -> Self {
         let mut state = Self::new(preset);
         state.offset = offset;
@@ -198,22 +137,18 @@ impl AsrState {
         self.preset
     }
 
-    /// Current offset, as fed to the model on the next call.
     pub fn offset(&self) -> i64 {
         self.offset
     }
 
-    /// Attention cache, `6 * 4 * req * 128` floats, row-major.
     pub fn attention_cache(&self) -> &[f32] {
         &self.att
     }
 
-    /// Convolution cache, `6 * 1 * 256 * 8` floats, row-major.
     pub fn convolution_cache(&self) -> &[f32] {
         &self.cnn
     }
 
-    /// Restores zeroed caches and the initial offset.
     pub fn reset(&mut self) {
         self.att.fill(0.0);
         self.cnn.fill(0.0);
@@ -221,16 +156,11 @@ impl AsrState {
     }
 }
 
-/// What one [`AsrSession::push_chunk`] call did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChunkResult {
-    /// Sliding-window ASR calls performed.
     pub calls: usize,
-    /// Fbank frames consumed by those calls.
     pub frames_consumed: usize,
-    /// Fbank frames the caller must carry into the next chunk.
     pub frames_remaining: usize,
-    /// BN frames appended to the output, `calls * preset.bn_frames()`.
     pub bn_frames: usize,
 }
 
@@ -246,10 +176,6 @@ impl AsrSession {
         Ok(Self { session, preset })
     }
 
-    /// Loads an ASR graph into an existing ONNX Runtime environment.
-    ///
-    /// Use this instead of [`AsrSession::load`] when another graph must be loaded
-    /// into the same process.
     pub fn load_with_environment(
         path: &Path,
         preset: AsrPreset,
@@ -263,15 +189,6 @@ impl AsrSession {
         self.preset
     }
 
-    /// Runs one sliding-window ASR call and advances the recurrent state.
-    ///
-    /// `fbanks` must be exactly `window * 80` floats, row-major (frame-major, 80
-    /// bins per frame). The BN output (`bn_frames * 256` floats) is appended to
-    /// `bn_out` in row-major order.
-    ///
-    /// Input tensors are fed as borrowed views over the state's cache buffers, so
-    /// no input copy is made. The two output caches are copied once into the state
-    /// buffers because ONNX Runtime owns its outputs.
     pub fn step(
         &mut self,
         state: &mut AsrState,
@@ -344,23 +261,6 @@ impl AsrSession {
         Ok(())
     }
 
-    /// Processes one audio chunk's worth of fbank frames.
-    ///
-    /// `frames` is the chronological frame sequence for this chunk, including any
-    /// leftover frames the caller carried over, as `frames * 80` row-major floats.
-    ///
-    /// Ordering matches upstream `_encode_chunk`:
-    ///
-    /// 1. the offset reset is checked **once**, before the sliding-window loop;
-    /// 2. complete windows of `window` frames are consumed, advancing by `stride`;
-    /// 3. trailing frames that cannot fill a window are left for the caller.
-    ///
-    /// The reset is a single `if`, not a loop or a modulo, so an offset far above
-    /// the threshold steps down by exactly 4000 once per chunk.
-    ///
-    /// This function assumes the chunk reached the fbank stage, which is what
-    /// upstream requires before it performs the reset. A chunk that upstream would
-    /// have rejected earlier (fewer than 400 padded samples) must not be passed in.
     pub fn push_chunk(
         &mut self,
         state: &mut AsrState,
@@ -379,8 +279,6 @@ impl AsrSession {
             });
         }
 
-        // Upstream: `if asr_offset >= 4000: asr_offset = max(req, asr_offset - 4000)`.
-        // One `if`, once per chunk, before any call is made.
         if state.offset >= 4000 {
             state.offset = (state.offset - 4000).max(self.preset.req_cache() as i64);
         }

@@ -1,26 +1,8 @@
-//! Stateful ASR parity against the upstream MeanVC2 streaming goldens.
-//!
-//! Fixtures are the committed `streaming_v1` goldens:
-//!
-//! * `reports/streaming_v1/40ms/run_a/asr/` — 24 calls, 80 ms graph
-//! * `reports/streaming_v1/120ms/run_a/asr/` — 12 calls, 160 ms graph
-//!
-//! The goldens record, per call, the exact tensors the upstream runtime fed and
-//! produced: `fb`, `offset`, `req`, `att_in`, `cnn_in`, `bn`, `att_out`, `cnn_out`.
-//!
-//! The measured numbers below are Rust-versus-golden. The goldens were produced by
-//! the PyTorch JIT model, so this is Rust-versus-recorded-reference, not a live
-//! Rust-versus-Python comparison.
-
 use exvc1_asr::{AsrError, AsrPreset, AsrSession, AsrState};
 use std::path::{Path, PathBuf};
 
-/// Gate for BN, attention and convolution outputs. Measured values are ~1e-5, so
-/// this leaves roughly an order of magnitude of headroom while still being far
-/// below the O(1) difference a lost state transition produces.
 const PARITY_TOL: f32 = 1e-4;
 
-/// Gate for BN produced from Rust fbank output rather than golden fbank frames.
 const FBANK_TO_BN_TOL: f32 = 2e-4;
 
 fn workspace_root() -> PathBuf {
@@ -44,7 +26,6 @@ fn model_path(preset: AsrPreset) -> PathBuf {
         .join(preset.graph_file())
 }
 
-/// Reads a little-endian float32 `C`-order `.npy` file into `(shape, values)`.
 fn read_npy_f32(path: &Path) -> (Vec<usize>, Vec<f32>) {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert_eq!(
@@ -128,7 +109,6 @@ fn max_abs(actual: &[f32], expected: &[f32]) -> f32 {
         .fold(0.0_f32, f32::max)
 }
 
-/// The per-call golden tensors for one preset.
 struct Goldens {
     fb: Vec<f32>,
     offset: Vec<i64>,
@@ -166,7 +146,6 @@ impl Goldens {
         }
     }
 
-    /// The `calls`-th call's fbank window, row-major `window * 80`.
     fn fb_window(&self, call: usize) -> &[f32] {
         let stride = self.window * 80;
         &self.fb[call * stride..(call + 1) * stride]
@@ -176,10 +155,6 @@ impl Goldens {
 fn open_session(preset: AsrPreset) -> AsrSession {
     AsrSession::load(&model_path(preset), preset).expect("load ASR session")
 }
-
-// ---------------------------------------------------------------------------
-// A. Full stateful sequence
-// ---------------------------------------------------------------------------
 
 fn run_sequence(preset: AsrPreset) -> (Vec<f32>, AsrState) {
     let goldens = Goldens::load(preset);
@@ -239,9 +214,6 @@ fn ms160_full_sequence_matches_goldens() {
     assert!(bn_err <= PARITY_TOL, "BN {bn_err:.4e} > {PARITY_TOL:.1e}");
 }
 
-/// Per-call comparison of BN, `att_out` and `cnn_out`, which is the strongest
-/// statement this test can make: every intermediate state matches, not just the
-/// final one.
 #[test]
 fn per_call_state_matches_goldens() {
     for preset in [AsrPreset::Ms80, AsrPreset::Ms160] {
@@ -280,10 +252,6 @@ fn per_call_state_matches_goldens() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B. State transition
-// ---------------------------------------------------------------------------
-
 #[test]
 fn state_transition_is_preserved() {
     for preset in [AsrPreset::Ms80, AsrPreset::Ms160] {
@@ -294,7 +262,6 @@ fn state_transition_is_preserved() {
         let mut session = open_session(preset);
         let mut state = AsrState::new(preset);
 
-        // Initial caches are zero, matching the golden first-call inputs.
         assert!(
             goldens.att_in[..att_len].iter().all(|v| *v == 0.0),
             "{preset:?} golden first att_in should be zero"
@@ -307,8 +274,6 @@ fn state_transition_is_preserved() {
         assert!(state.convolution_cache().iter().all(|v| *v == 0.0));
 
         for call in 0..goldens.calls {
-            // Before each call, the state must equal the golden `att_in`/`cnn_in`
-            // for that call, which is exactly the previous call's output.
             let expected_att_in = &goldens.att_in[call * att_len..(call + 1) * att_len];
             let expected_cnn_in = &goldens.cnn_in[call * cnn_len..(call + 1) * cnn_len];
             let att_in_err = max_abs(state.attention_cache(), expected_att_in);
@@ -330,8 +295,6 @@ fn state_transition_is_preserved() {
     }
 }
 
-/// Negative control: a state reset mid-sequence must break parity. If this ever
-/// passes, the parity tests are not actually exercising state.
 #[test]
 fn negative_control_reset_mid_sequence_breaks_parity() {
     let preset = AsrPreset::Ms80;
@@ -360,15 +323,6 @@ fn negative_control_reset_mid_sequence_breaks_parity() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// C. Fbank-to-ASR integration
-// ---------------------------------------------------------------------------
-
-/// Replays the full upstream pipeline from raw audio: Rust fbank -> chunking ->
-/// stateful ASR, and compares BN against the golden BN.
-///
-/// This deliberately does not use `asr/fb.npy`; the fbank frames come from
-/// `FbankStream`.
 #[test]
 fn fbank_to_asr_bn_parity() {
     use exvc1_audio::FbankStream;
@@ -377,7 +331,6 @@ fn fbank_to_asr_bn_parity() {
     let goldens = Goldens::load(preset);
     let root = workspace_root();
 
-    // 16-bit fixture, scaled exactly as upstream: int16 / 32768 * 32768.
     let mut reader =
         hound::WavReader::open(root.join("tests/fixtures/synthetic_source.wav")).expect("wav");
     let spec = reader.spec();
@@ -407,7 +360,6 @@ fn fbank_to_asr_bn_parity() {
             .expect("fbank push");
         chunks += 1;
 
-        // Prepend frames the previous chunk could not consume.
         let mut sequence = Vec::with_capacity(leftover.len() + frames.len());
         sequence.extend_from_slice(&leftover);
         sequence.extend_from_slice(&frames);
@@ -439,9 +391,6 @@ fn fbank_to_asr_bn_parity() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// D. Offset arithmetic
-// ---------------------------------------------------------------------------
 
 #[test]
 fn offsets_follow_upstream_progression() {
@@ -469,35 +418,28 @@ fn offsets_follow_upstream_progression() {
     }
 }
 
-/// Drives the offset to the threshold with empty chunks and checks the single
-/// `if` semantics. There is no upstream golden for this: the 2 s fixture never
-/// reaches 4000. This is a state-machine test only.
 #[test]
 fn offset_reset_is_single_step_per_chunk() {
     for preset in [AsrPreset::Ms80, AsrPreset::Ms160] {
         let req = preset.req_cache() as i64;
         let step = preset.offset_step();
 
-        // Push the offset just below the threshold without running the model.
         let calls_to_threshold = ((4000 - preset.offset_init()) as f64 / step as f64).ceil() as i64;
         let below = preset.offset_init() + calls_to_threshold * step - step;
         let mut state = AsrState::with_offset(preset, below);
         assert!(state.offset() < 4000, "{preset:?} setup below threshold");
 
-        // A chunk that produces no ASR calls still performs the reset check.
         let mut session = open_session(preset);
         let mut bn = Vec::new();
-        let empty = vec![0.0_f32; preset.window() * 80 - 80]; // one frame short
+        let empty = vec![0.0_f32; preset.window() * 80 - 80];
         let result = session
             .push_chunk(&mut state, &empty, &mut bn)
             .expect("empty chunk");
         assert_eq!(result.calls, 0);
         assert_eq!(result.bn_frames, 0);
         assert!(bn.is_empty());
-        // Still below threshold, so nothing happens.
         assert!(state.offset() < 4000);
 
-        // Now step over the threshold and confirm exactly one 4000 subtraction.
         let mut state = AsrState::with_offset(preset, 4004);
         let result = session
             .push_chunk(&mut state, &empty, &mut bn)
@@ -509,7 +451,6 @@ fn offset_reset_is_single_step_per_chunk() {
             "{preset:?}: offset should be max(req, offset-4000) = {req}"
         );
 
-        // A far-above-threshold offset steps down by exactly 4000, once.
         let mut state = AsrState::with_offset(preset, 9000);
         session
             .push_chunk(&mut state, &empty, &mut bn)
@@ -522,10 +463,6 @@ fn offset_reset_is_single_step_per_chunk() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// E. Edge cases
-// ---------------------------------------------------------------------------
-
 #[test]
 fn chunk_edge_cases() {
     let preset = AsrPreset::Ms80;
@@ -534,7 +471,6 @@ fn chunk_edge_cases() {
     let stride = preset.stride();
 
     let cases: [(usize, usize, usize, usize); 4] = [
-        // (frames, calls, consumed, remaining)
         (0, 0, 0, 0),
         (window - 1, 0, 0, window - 1),
         (window, 1, stride, window - stride),
@@ -559,7 +495,6 @@ fn chunk_edge_cases() {
         );
         assert_eq!(result.bn_frames, calls * preset.bn_frames());
         assert_eq!(bn.len(), result.bn_frames * 256);
-        // Consumption plus remainder always reconstructs the input.
         assert_eq!(result.frames_consumed + result.frames_remaining, frames);
     }
 }
@@ -571,7 +506,6 @@ fn malformed_input_is_rejected() {
     let mut state = AsrState::new(preset);
     let mut bn = Vec::new();
 
-    // Wrong window length for `step`.
     let err = session
         .step(
             &mut state,
@@ -581,13 +515,11 @@ fn malformed_input_is_rejected() {
         .expect_err("wrong length must be rejected");
     assert!(matches!(err, AsrError::InvalidInputLength { .. }), "{err}");
 
-    // Ragged frame count for `push_chunk`.
     let err = session
         .push_chunk(&mut state, &vec![0.0_f32; 79], &mut bn)
         .expect_err("ragged input must be rejected");
     assert!(matches!(err, AsrError::RaggedInput { .. }), "{err}");
 
-    // A state from the other preset must not be accepted.
     let mut wrong = AsrState::new(AsrPreset::Ms160);
     let err = session
         .step(&mut wrong, &vec![0.0_f32; preset.window() * 80], &mut bn)
@@ -614,10 +546,6 @@ fn session_load_failure_is_reported() {
         Err(err) => assert!(matches!(err, AsrError::Ort(_)), "{err}"),
     }
 }
-
-// ---------------------------------------------------------------------------
-// F. Determinism
-// ---------------------------------------------------------------------------
 
 #[test]
 fn repeated_sequences_are_identical() {

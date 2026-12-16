@@ -1,61 +1,23 @@
-//! Kaldi-compatible log-mel filterbank frontend.
-//!
-//! This reproduces the upstream MeanVC2 streaming call:
-//!
-//! ```text
-//! kaldi.fbank(wav_t, frame_length=25, frame_shift=10, snip_edges=True,
-//!             num_mel_bins=80, energy_floor=0.0, dither=0.0,
-//!             sample_frequency=16000)
-//! ```
-//!
-//! (`upstream/MeanVC2/runtime/run_rt.py:182-187`). Every other parameter is a
-//! torchaudio default, so the effective configuration is fixed here: Povey window
-//! raised to 0.85, pre-emphasis 0.97, per-frame DC removal, 512-point FFT,
-//! 20 Hz to Nyquist mel range, power spectrum, natural log, float32 epsilon floor.
-//!
-//! # Amplitude convention
-//!
-//! The reference multiplies `soundfile` float32 samples by 32768 before the fbank
-//! call. All entry points here take samples **already in that scaled domain** and
-//! never rescale. Passing unscaled `[-1, 1]` samples shifts every log-mel value by
-//! about 20.8 and is a silent error.
-//!
-//! This deliberately does not use [`crate::read_mono_16k`]'s scaling: that divides
-//! by 32767, while upstream divides by 32768.
-
 use crate::AudioError;
 use libm::{cos, log, pow};
 use rustfft::num_complex::Complex;
 use rustfft::{Fft, FftPlanner};
 use std::sync::Arc;
 
-/// Samples per analysis frame (25 ms at 16 kHz).
 pub const FRAME_LENGTH: usize = 400;
-/// Samples between frame starts (10 ms at 16 kHz).
 pub const FRAME_SHIFT: usize = 160;
-/// FFT length after rounding the frame up to a power of two.
 pub const FFT_LENGTH: usize = 512;
-/// One-sided spectrum length, `FFT_LENGTH / 2 + 1`.
 pub const FFT_BINS: usize = FFT_LENGTH / 2 + 1;
-/// Mel bins produced per frame.
 pub const NUM_MEL_BINS: usize = 80;
-/// Values written per frame: one row of the output, frame-major.
 pub const VALUES_PER_FRAME: usize = NUM_MEL_BINS;
 
-/// Explicit 16 kHz fbank configuration.
-///
-/// Fields are public so a caller can see exactly what is applied, but only the
-/// upstream combination is supported. [`FbankConfig::validate`] rejects anything
-/// else instead of silently computing a different feature.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FbankConfig {
     pub sample_rate_hz: u32,
     pub frame_length_ms: f32,
     pub frame_shift_ms: f32,
     pub num_mel_bins: usize,
-    /// Lower edge of the first mel filter, in Hz.
     pub low_freq_hz: f32,
-    /// Upper edge in Hz; a value `<= 0` means "offset from Nyquist", as in Kaldi.
     pub high_freq_hz: f32,
     pub preemphasis: f32,
     pub remove_dc_offset: bool,
@@ -70,7 +32,6 @@ pub struct FbankConfig {
 }
 
 impl FbankConfig {
-    /// The exact upstream configuration.
     pub const fn upstream() -> Self {
         Self {
             sample_rate_hz: 16_000,
@@ -92,10 +53,6 @@ impl FbankConfig {
         }
     }
 
-    /// Rejects configurations this implementation does not reproduce exactly.
-    ///
-    /// Only the upstream path is supported, so an unsupported sample rate is an
-    /// error rather than an implicit resample.
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.sample_rate_hz != 16_000 {
             return Err(AudioError::FbankConfig(format!(
@@ -175,24 +132,14 @@ impl Default for FbankConfig {
     }
 }
 
-/// Reusable per-frame FFT buffers.
-///
-/// Owned by the caller so that frame processing performs no heap allocation. Create
-/// one with [`FbankBank::scratch`].
 pub struct FbankScratch {
     spectrum: Vec<Complex<f32>>,
     plan_scratch: Vec<Complex<f32>>,
 }
 
-/// Precomputed window, mel filterbank and FFT plan.
-///
-/// Construction is the expensive step; [`FbankBank::process_frame`] is allocation
-/// free. Window and filterbank tables are built in `f64` and stored as `f32`, which
-/// measured closer to the torchaudio reference than building them in `f32`.
 pub struct FbankBank {
     config: FbankConfig,
     window: [f32; FRAME_LENGTH],
-    /// Row-major `NUM_MEL_BINS` by `FFT_BINS`, last column zero (Kaldi's padding).
     mel_bank: Vec<f32>,
     fft: Arc<dyn Fft<f32>>,
 }
@@ -219,7 +166,6 @@ impl FbankBank {
         &self.config
     }
 
-    /// Allocates the per-frame scratch buffers once.
     pub fn scratch(&self) -> FbankScratch {
         FbankScratch {
             spectrum: vec![Complex::new(0.0, 0.0); FFT_LENGTH],
@@ -227,25 +173,18 @@ impl FbankBank {
         }
     }
 
-    /// Transforms one 400-sample frame into 80 log-mel values.
-    ///
-    /// `frame` must already be in the x32768 domain. `out` receives
-    /// [`VALUES_PER_FRAME`] values. Performs no heap allocation.
     pub fn process_frame(
         &self,
         frame: &[f32; FRAME_LENGTH],
         scratch: &mut FbankScratch,
         out: &mut [f32; NUM_MEL_BINS],
     ) {
-        // 1. Per-frame DC removal. Accumulated in f64 for a stable, deterministic sum.
         let mut sum = 0.0_f64;
         for &value in frame.iter() {
             sum += value as f64;
         }
         let mean = (sum / FRAME_LENGTH as f64) as f32;
 
-        // 2. DC removal, 3. pre-emphasis with replicate padding at the frame start,
-        //    4. Povey window. All in f32, matching torchaudio's operation order.
         let mut previous = frame[0] - mean;
         for ((slot, &sample), &weight) in scratch
             .spectrum
@@ -258,24 +197,20 @@ impl FbankBank {
             previous = current;
             *slot = Complex::new(emphasized * weight, 0.0);
         }
-        // 5. Zero-pad the frame to the FFT length.
+
         for slot in scratch.spectrum[FRAME_LENGTH..].iter_mut() {
             *slot = Complex::new(0.0, 0.0);
         }
 
-        // 6. Forward FFT.
         self.fft
             .process_with_scratch(&mut scratch.spectrum, &mut scratch.plan_scratch);
 
-        // 7. Power spectrum. torchaudio takes the magnitude and squares it, which
-        //    is not bit-identical to re^2 + im^2; the same order is kept here.
         let mut power = [0.0_f32; FFT_BINS];
         for (bin, slot) in power.iter_mut().enumerate() {
             let magnitude = scratch.spectrum[bin].norm();
             *slot = magnitude * magnitude;
         }
 
-        // 8. Mel filterbank, 9. epsilon floor, 10. natural log.
         for (mel, out_slot) in out.iter_mut().enumerate() {
             let row = &self.mel_bank[mel * FFT_BINS..(mel + 1) * FFT_BINS];
             let mut energy = 0.0_f64;
@@ -287,16 +222,6 @@ impl FbankBank {
         }
     }
 
-    /// Whole-signal transform with `snip_edges=true`.
-    ///
-    /// `samples` must be in the x32768 domain. Appends `frames * 80` values in
-    /// row-major order (frame-major, 80 bins per frame) and returns the frame count.
-    ///
-    /// Returns [`AudioError::InputTooShort`] when fewer than 400 samples are given,
-    /// which is stricter than torchaudio (it asserts).
-    ///
-    /// Allocates its scratch buffers once per call; prefer [`FbankStream`] for
-    /// repeated calls.
     pub fn compute_scaled_samples(
         &self,
         samples: &[f32],
@@ -317,15 +242,6 @@ impl FbankBank {
     }
 }
 
-/// Stateful streaming frontend.
-///
-/// Retains only the samples that no emitted frame has covered yet, so the frame
-/// grid stays aligned to absolute sample offsets for any input chunking. This
-/// mirrors `run_rt.py`'s `samples_cache`, which keeps at most 399 samples (240 to
-/// 399 in steady state at 2560-sample chunks).
-///
-/// `push_scaled_samples` performs no heap allocation. The caller-owned output
-/// vector may grow; reserve `frames_expected * 80` to avoid that.
 pub struct FbankStream {
     bank: FbankBank,
     scratch: FbankScratch,
@@ -351,11 +267,6 @@ impl FbankStream {
         })
     }
 
-    /// Feeds a chunk of x32768-domain samples.
-    ///
-    /// Appends one 80-value row per completed frame, in chronological order, and
-    /// returns how many frames were appended. Samples that cannot complete a frame
-    /// are retained until the next call.
     pub fn push_scaled_samples(
         &mut self,
         samples: &[f32],
@@ -370,7 +281,6 @@ impl FbankStream {
                     .process_frame(&self.buffer, &mut self.scratch, &mut self.row);
                 output.extend_from_slice(&self.row);
                 produced += 1;
-                // Keep everything from the start of the next frame onward.
                 self.buffer.copy_within(FRAME_SHIFT..FRAME_LENGTH, 0);
                 self.filled = FRAME_LENGTH - FRAME_SHIFT;
             }
@@ -378,12 +288,10 @@ impl FbankStream {
         Ok(produced)
     }
 
-    /// Samples held back because they do not yet complete a frame.
     pub fn pending_samples(&self) -> usize {
         self.filled
     }
 
-    /// Drops all retained state.
     pub fn reset(&mut self) {
         self.filled = 0;
     }
@@ -393,7 +301,6 @@ impl FbankStream {
     }
 }
 
-/// Number of frames produced by `snip_edges=true` over `samples` samples.
 pub fn frame_count(samples: usize) -> Result<usize, AudioError> {
     if samples < FRAME_LENGTH {
         return Err(AudioError::InputTooShort {
@@ -404,10 +311,6 @@ pub fn frame_count(samples: usize) -> Result<usize, AudioError> {
     Ok(1 + (samples - FRAME_LENGTH) / FRAME_SHIFT)
 }
 
-/// Povey window: a non-periodic Hann window raised to 0.85.
-///
-/// Built in `f64` and stored as `f32`; measured closer to torchaudio than an
-/// `f32` build because it avoids double rounding of the cosine and the power.
 fn build_povey_window() -> [f32; FRAME_LENGTH] {
     let mut window = [0.0_f32; FRAME_LENGTH];
     let denominator = (FRAME_LENGTH - 1) as f64;
@@ -419,11 +322,6 @@ fn build_povey_window() -> [f32; FRAME_LENGTH] {
     window
 }
 
-/// Triangular mel filterbank, `NUM_MEL_BINS` by `FFT_BINS`.
-///
-/// Kaldi divides the mel span by `num_bins + 1` because the outermost triangles
-/// run off the edges. The final FFT column is zero, matching torchaudio's
-/// `F.pad(..., (0, 1))`.
 fn build_mel_bank(config: &FbankConfig) -> Vec<f32> {
     let sample_rate = config.sample_rate_hz as f64;
     let nyquist = 0.5 * sample_rate;
@@ -452,7 +350,6 @@ fn build_mel_bank(config: &FbankConfig) -> Vec<f32> {
             let down = (right - mel_freq) / (right - center);
             *slot = up.min(down).max(0.0) as f32;
         }
-        // row[FFT_LENGTH / 2] stays 0.0: the Nyquist bin carries no weight.
     }
     mel_bank
 }

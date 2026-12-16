@@ -1,24 +1,7 @@
-//! BN interpolation parity against the committed `streaming_v1` goldens.
-//!
-//! Grouping is not guessed: the per-chunk ASR call counts are replayed from the
-//! recorded `fbank/call_XXXX.npy` frame counts using the preset's window and
-//! stride, which is the same carry rule upstream applies in `_encode_chunk`.
-//! The raw frames then come from the recorded `asr/bn.npy` rows.
-//!
-//! The end-to-end test runs the real [`AsrSession`] over the recorded fbank
-//! chunks and feeds its raw BN through [`BnInterpolator`], so the complete
-//! sequential state transition is exercised, not only the arithmetic.
-
 use exvc1_asr::{AsrPreset, AsrSession, AsrState, BnInterpolator, BN_FRAME_WIDTH, OUTPUT_FRAMES};
 use std::path::{Path, PathBuf};
-
-/// Gate for interpolation over recorded raw BN. The implementation matches the
-/// PyTorch goldens bit-for-bit; this leaves headroom for platform codegen only.
 const GOLDEN_TOL: f32 = 2e-6;
 
-/// Gate for the end-to-end path. BN itself already differs from the PyTorch
-/// reference by ~1e-5 (see `asr_state.rs`), so this cannot be held to the
-/// interpolation-only gate.
 const ASR_TO_BN_UP_TOL: f32 = 1e-4;
 
 fn workspace_root() -> PathBuf {
@@ -42,7 +25,6 @@ fn model_path(preset: AsrPreset) -> PathBuf {
         .join(preset.graph_file())
 }
 
-/// Reads a little-endian float32 `C`-order `.npy` file into `(shape, values)`.
 fn read_npy_f32(path: &Path) -> (Vec<usize>, Vec<f32>) {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert_eq!(
@@ -104,7 +86,6 @@ fn max_abs(actual: &[f32], expected: &[f32]) -> f32 {
         .fold(0.0_f32, f32::max)
 }
 
-/// The `fbank/call_XXXX.npy` files in recording order.
 fn fbank_chunks(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir.join("fbank"))
         .unwrap_or_else(|e| panic!("read {}: {e}", dir.join("fbank").display()))
@@ -115,10 +96,6 @@ fn fbank_chunks(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Per-chunk ASR call ranges, replayed from the recorded fbank chunk sizes.
-///
-/// This mirrors upstream `_encode_chunk`: leftover frames are prepended, complete
-/// windows are consumed by `stride`, and the rest are carried to the next chunk.
 fn call_ranges(chunk_frames: &[usize], window: usize, stride: usize) -> Vec<(usize, usize)> {
     let mut ranges = Vec::with_capacity(chunk_frames.len());
     let mut leftover = 0;
@@ -147,7 +124,6 @@ fn bn_up_golden(dir: &Path, chunk: usize) -> PathBuf {
     dir.join("bn_up").join(format!("call_{chunk:04}.npy"))
 }
 
-/// Runs the strict interpolation-only parity check for one preset.
 fn check_golden(preset: AsrPreset, expected_output_chunks: usize) {
     let dir = run_dir(preset);
 
@@ -235,7 +211,6 @@ fn check_golden(preset: AsrPreset, expected_output_chunks: usize) {
     );
     println!("{preset:?} golden interpolation worst max_abs={worst:.4e}");
 
-    // The final cache must be the last raw frame of the last non-empty chunk.
     let expected_cache = &bn[bn.len() - BN_FRAME_WIDTH..];
     let cache = interpolator
         .cached_frame()
@@ -253,11 +228,6 @@ fn ms160_golden_interpolation_matches_per_chunk() {
     check_golden(AsrPreset::Ms160, 12);
 }
 
-/// Full sequential path: recorded fbank chunks -> stateful ASR -> interpolation.
-///
-/// Every chunk is compared, not just the concatenated result. The tolerance is
-/// wider than the interpolation-only gate because the ASR BN output itself is
-/// Rust-versus-PyTorch, not Rust-versus-exact-arithmetic.
 #[test]
 fn asr_to_bn_up_end_to_end_matches_goldens() {
     for preset in [AsrPreset::Ms80, AsrPreset::Ms160] {
