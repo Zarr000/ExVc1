@@ -1,8 +1,8 @@
 # M5 Workstream B — DiT attention KV cache instrumentation
 
-Status: **Python oracle (B1) and streaming cache ONNX export (B2-B) implemented and
-validated for both presets, 2026-12-16. Rust B3-B wiring and B4 sequential parity
-remain pending.**
+Status: **Python oracle (B1), streaming cache ONNX export (B2-B), Rust B3-B
+Option B wiring, and B4 full Rust-vs-Python sequential parity implemented and
+validated for both presets. B4 verdict: PASS (2026-12-17).**
 
 Reference target: `upstream/MeanVC2/runtime/run_rt.py` at MeanVC2 commit
 `13acf84c1bf135ea5edad9c245b345289b06b33e`, specifically the streaming DiT path
@@ -197,10 +197,12 @@ prefix is `R = min(L, max(0, O - N))` and the invariant is
 two-preset test assert both the arithmetic and the actual transition at warm and
 saturated lengths.
 
-The B2-B graph output and Python-side transport validator now exist (see below);
-the Rust state machine still consumes fresh K/V, not graph cache tensors, and no
-Rust/Python sequential parity has been run. Wiring Option B post-step outputs
-into the Rust state machine is B3-B work.
+The B2-B graph output and Python-side transport validator now exist (see below),
+and B3-B wires the graph's `PostStepKv` outputs into the Rust state machine via
+`commit_final_post_step` (see "Rust B3-B Option B wiring" below). Rust-side checks
+replay the recorded `streaming_v1` fixtures for both presets, and B4 (below)
+compares the full cached Rust path against an independently generated Python
+streaming reference on both presets.
 
 ## B2-B streaming cache ONNX export
 
@@ -390,9 +392,10 @@ Latest structured output: `reports/dit_kv_v1/b2b_final/20261216T024513Z/parity.j
 
 ### Known limitations
 
-- The graph is stateless: snapshotting, both evals on one snapshot, selecting
-  eval 2, persisting the cache without re-trim/re-cap, offset advancement and
-  reset remain Rust-side (B3-B) and are not wired yet.
+- The graph is stateless by design: snapshotting, both evals on one snapshot,
+  selecting eval 2, persisting the cache without re-trim/re-cap, offset
+  advancement and reset are Rust-side responsibilities. B3-B implements and
+  tests that protocol for both presets.
 - The graphs assume the runtime's legal streaming states: cache lengths are
   multiples of `chunk_size` (`0, 4, 8, 12` / `0, 12, 24, 36`) and `offset >=`
   the largest per-layer cache length. The mask grid in upstream
@@ -401,23 +404,201 @@ Latest structured output: `reports/dit_kv_v1/b2b_final/20261216T024513Z/parity.j
 - Separate graphs per preset; no single combined preset graph.
 - Only ONNX Runtime CPU is validated; CUDA/DirectML providers were not tested.
 - The old `dit_40ms_cache.onnx` remains in place untouched (legacy static
-  graph); Rust `dit_parity.rs` still consumes only the no-cache exports. No
-  consumer has been switched to v2 yet.
-- Synthetic random tensors were used, not real speech; Vocos, the speaker path
-  and the full voice conversion pipeline were not invoked.
+  graph). The no-cache Rust loaders (`DitSession::infer`, `DitOde::load` and
+  `VcSession::load`) still use `{stem}_no_cache.onnx`; cached v2 graphs are
+  selected only through the explicit `load_cached` APIs and are rejected if the
+  16-input/9-output contract is not met.
+- Synthetic random tensors were used, not real speech; Vocos, the speaker
+  encoder (the caller supplies the embedding) and the full voice conversion
+  pipeline were not invoked.
+
+## Rust B3-B Option B wiring
+
+`crates/exvc1-decoder/src/gtm.rs` implements the upstream `GlobalTimbreMemory`
+MLP (`Linear -> SiLU -> Linear`, `tanh(prior)`, LayerNorm `eps = 1e-5`) from the
+manifest-pinned `meanvc2_{40ms,120ms}_40ms.safetensors` checkpoints. GTM K/V is
+projected once at session load; no GTM work occurs on the streaming step path.
+Against the recorded golden `gtm_0.npy` / `gtm_1.npy` fixtures
+(`tests/gtm_parity.rs`, tolerance `1e-5`):
+
+| Preset | GTM K max abs | GTM V max abs |
+|---|---|---|
+| 40 ms | `1.1921e-6` | `1.3113e-6` |
+| 120 ms | `1.0729e-6` | `1.6689e-6` |
+
+`PostStepKv` and `KvCache::commit_final_post_step` consume the graph's complete
+post-step cache. Validation checks stale snapshots, preset mismatch, exact
+per-layer post-step length and cap, finiteness, and the retained snapshot suffix
+bitwise (`post[0..R] == snapshot[L-R..L]`); the validated graph tensors are then
+stored directly without a second trim or re-cap. `commit_ode_step` is generic
+over `FreshKv` and `PostStepKv`, and still commits only `evals[1]`.
+
+`DitSession::load_cached*` validates the exact 16-input/9-output v2 contract and
+rejects no-cache and legacy static graphs. `DitSession::infer_cached` binds each
+cache input and the scalar `offset` from one immutable `KvSnapshot`.
+`DitOde::load_cached*` stores GTM K/V and a per-session `KvCache`; its cached
+`step` follows upstream order: update the separate noise cache, begin the step
+(reset K/V and offset together at 4000 before snapshotting), run both ODE
+evaluations against the same snapshot, commit only eval 2, then advance the
+offset by `chunk_size`. `VcSession::load_cached(onnx_dir, checkpoint, preset,
+speaker)` exposes this path while preserving the existing no-cache
+`VcSession::load` behavior.
+
+Measured Rust checks against the recorded `streaming_v1` fixtures:
+
+- `tests/dit_cache.rs`, 8 sequential windows per preset, final-x max abs:
+  `1.4305e-6` (40 ms) and `1.8775e-6` (120 ms). Direct eval-1/eval-2 velocity
+  max abs from the same shared snapshot: `2.1458e-6` / `2.3842e-6` (40 ms) and
+  `1.9073e-6` / `2.3842e-6` (120 ms).
+- `r1_integration.rs`, cached `VcSession` 6 windows per preset, emitted-mel max
+  abs: `1.2796e-6` (40 ms) and `1.6838e-6` (120 ms). The tests also check cache
+  saturation at each layer cap, offset progression, explicit reset, and
+  independent per-session state.
+- `tests/kv_cache.rs` (29 tests) covers the B3-A state machine plus
+  `PostStepKv` commit validation, malformed/non-finite/stale rejection without
+  mutation, and the 3996 -> 4000 -> next-step reset boundary for both presets.
+  The 4000-frame reset is exercised at the state-machine boundary in Rust and
+  in the B4 seeded boundary probe below; no organic 4000-frame ONNX stream has
+  been performed.
+
+## B4 full sequential parity (PASS)
+
+`scripts/reference/b4_sequential_parity.py` generates an independent Python
+reference by driving the pinned upstream `runtime/run_rt.py` `VCRunner._vc_step`
+path (`runtime/src/dit.py`, `runtime/src/modules.py`) with deterministic
+synthetic conditions and supplied deterministic noise (NumPy PCG64, seed
+`20261216`). It reads no Rust output. For each preset it records 8 sequential
+windows and a separate reset-boundary probe built from a 4-window real prefix
+followed by 3 boundary steps. Expected `.npy` files include pre-step per-layer
+K/V, both ODE evaluation velocities/x/K/V caches, final x, post-step per-layer
+K/V, cache lengths/caps, offsets, noise-cache state, GTM K/V, emitted mel, and
+a hashed manifest. The reference lives in the Git-ignored
+`reports/dit_kv_v1/b4_reference` (1,060 files; `upstream_unchanged: true`).
+Re-running the generator into a second directory produced byte-identical
+SHA-256 for all 1,060 tensor files; only `generated_at_utc` in the manifest
+differed.
+
+The Rust consumer is the `#[cfg(test)]` module
+`crates/exvc1-decoder/src/b4_parity_tests.rs` (`b4_rust_sequential_parity`).
+It reads expected tensors only from the Python `.npy` files and runs the cached
+Rust path (`DitSession::infer_cached` with one explicit `KvCache` snapshot for
+both evals, plus full `DitOde::load_cached` replay and reset/regression probes).
+It is opt-in via `EXVC1_B4_REFERENCE_DIR` and skips cleanly when the reference
+is absent. The structured report is in the ignored
+`reports/dit_kv_v1/b4_report/rust_parity_report.json`.
+
+Execution environment: Windows 10.0.26300, Intel Core i7-13620H (10 cores / 16
+logical processors); Rust 1.99.1; ONNX Runtime `CPUExecutionProvider`; Python
+3.11.18, torch 2.5.1+cu121 on CPU with 1 thread, NumPy 2.0.2, onnxruntime
+1.32.0. No GPU provider was used.
+
+Tolerances: cached graph/Rust-vs-Python comparison uses `1e-4`, matching the
+B2-B `PARITY_MAX_ABS_TOL` (B2-B worst observed `1.562e-5` max abs and
+`2.636e-6` normalized relative max). B4 measures `1.287e-5` max abs and
+`2.697e-6` normalized relative max, inside that existing band; GTM projection
+and the no-cache DiT fixture velocity use `1e-5`. All structural state
+(offsets, frame counts, caps, noise-cache presence/content, post-step == eval-2
+cache, reset snapshot zeros, reset-rebuilt frames) is exact (`0.0` tolerance,
+bitwise where float). Every tensor entry records shape, expected shape,
+element count, max abs, mean abs, relative L2 (`sqrt(sum(err^2)/sum(ref^2))`),
+normalized relative max (`max_abs/max|ref|`), max reference magnitude,
+bitwise-equal flag, tolerance, and pass/fail.
+
+Result: **PASS**, 1,624 comparisons, 0 failures; `passed`, `windows_passed`,
+`reset_passed`, and `regressions_passed` are all `true` for both presets.
+
+| Check | 40 ms | 120 ms |
+|---|---|---|
+| Windows / ODE evals per window | 8 / 16 | 8 / 16 |
+| Worst absolute max abs (all comparisons) | `9.059906e-6` (`reset/prefix_post/v2`) | `1.287460e-5` (`reset/prefix_post/v3`) |
+| Worst window max abs | `8.344650e-6` (`w6/eval0/cache/v4`) | `1.173839e-5` (`w2/eval0/cache/v4`) |
+| Worst relative L2 | `1.617659e-6` | `1.906719e-6` |
+| Worst normalized relative max | `2.290618e-6` | `2.697010e-6` |
+| GTM K / V max abs | `1.311302e-6` / `1.668930e-6` | `1.192093e-6` / `1.668930e-6` |
+| No-cache fixture velocity max abs | `1.907349e-6` | `1.668930e-6` |
+| eval-1 (first) velocity max abs | `1.907349e-6` | `2.503395e-6` |
+| eval-2 velocity max abs | `3.576279e-6` | `4.053116e-6` |
+| final x max abs | `1.668930e-6` | `1.728535e-6` |
+| emitted mel max abs | `1.281500e-6` | `1.728535e-6` |
+
+Per-layer post-step K/V worst max abs over the 8 sequential windows:
+
+| Preset | Layer | K max abs | V max abs | Shape (K, V) |
+|---|---|---|---|---|
+| 40 ms | 1 | `4.0531e-6` | `3.2783e-6` | `[1,2,12,64]` |
+| 40 ms | 2 | `2.8610e-6` | `8.1062e-6` | `[1,2,12,64]` |
+| 40 ms | 3 | `4.6492e-6` | `6.4373e-6` | `[1,2,8,64]` |
+| 40 ms | 4 | `4.3511e-6` | `5.8115e-6` | `[1,2,8,64]` |
+| 120 ms | 1 | `4.9472e-6` | `4.2319e-6` | `[1,2,36,64]` |
+| 120 ms | 2 | `3.5763e-6` | `5.7817e-6` | `[1,2,36,64]` |
+| 120 ms | 3 | `2.8610e-6` | `1.0252e-5` | `[1,2,24,64]` |
+| 120 ms | 4 | `4.4443e-6` | `1.0014e-5` | `[1,2,24,64]` |
+
+Pre-step caches and both eval caches are compared for every layer at every
+window; all stay within the same `1e-4` band (worst eval cache is the 120 ms
+`w2/eval0/cache/v4` entry above). Post-step cache equals the eval-2 cache
+bitwise for all 8 tensors x (8 windows + 3 reset steps) = 88 comparisons per
+preset.
+
+### Reset boundary (seeded boundary probe with real re-run prefix cache)
+
+The probe is not an organic 4000-frame stream. Each preset runs a real 4-window
+prefix to populate a saturated cache and noise state, then seeds the offset to
+the last chunk-aligned value required for three graph steps around 4000; the
+prefix cache itself is real. The manifest records this distinction.
+
+| Preset | Prefix offset | Seeded start | Offsets before 3 steps | Eval offsets used | Offsets after 3 steps | Snapshot frames for 3 steps | Post frames for 3 steps |
+|---|---|---|---|---|---|---|---|
+| 40 ms | 16 | 3992 | `3992, 3996, 4000` | `[3992,3992], [3996,3996], [0,0]` | `3996, 4000, 4` | `[12,12,8,8]`, `[12,12,8,8]`, `[0,0,0,0]` | `[12,12,8,8]`, `[12,12,8,8]`, `[4,4,4,4]` |
+| 120 ms | 48 | 3984 | `3984, 3996, 4008` | `[3984,3984], [3996,3996], [0,0]` | `3996, 4008, 12` | `[36,36,24,24]`, `[36,36,24,24]`, `[0,0,0,0]` | `[36,36,24,24]`, `[36,36,24,24]`, `[12,12,12,12]` |
+
+At both presets the first step is immediately before the threshold, the second
+reaches/crosses it with a saturated cache still used for both evals, and the
+third resets K/V and offset together before snapshotting; the pre-reset
+`state_before` cache matches Python and the snapshot is all zeros. The noise
+cache survives the reset bitwise at both presets and the reset does not affect
+another session.
+
+### Regression checks
+
+Both presets pass every regression probe:
+
+- No-cache `DitSession` fixture velocity unchanged (`1.9073e-6` / `1.6689e-6`
+  max abs, tolerance `1e-5`); no-cache `DitOde` advances offset and noise cache
+  while keeping the KV cache empty (`[0,0,0,0]`).
+- Independent cached sessions produce bitwise-identical outputs from independent
+  state; cached and no-cache sessions do not share mutable state; reset on one
+  session leaves another unchanged.
+- Stale snapshots are rejected after `advance_offset` and after a
+  content-preserving reset; a valid control snapshot still commits.
+- Malformed `cond`/noise/`spks` inputs and a graph failure after the noise latch
+  leave committed cache, offset, revision, and noise unchanged. The mismatched
+  preset graph error path is also covered by the durable test
+  `graph_error_after_step_latch_does_not_commit_cache_or_noise` in
+  `tests/dit_cache.rs`.
+
+Reproduce:
+
+    .venv/Scripts/python.exe scripts/reference/b4_sequential_parity.py \
+        --out-dir reports/dit_kv_v1/b4_reference
+    EXVC1_B4_REFERENCE_DIR=reports/dit_kv_v1/b4_reference \
+        cargo test --locked -p exvc1-decoder --lib b4_rust_sequential_parity -- --nocapture
 
 ## What is not claimed
 
-This validates the upstream **Python** streaming DiT cache path, produces the
-oracle B4 requires, and validates the B2-B ONNX cache graphs against that
-runtime in Python. No Rust/ONNX numerical parity is claimed. A Rust cache state
-machine exists (gate B3-A, `crates/exvc1-decoder/src/kv_cache.rs`) with contract
-tests in `crates/exvc1-decoder/tests/kv_cache.rs`; it is not wired into
-`DitSession`, `DitOde`, or `VcSession`, and `crates/exvc1-decoder/tests/dit_parity.rs`
-still exercises only the `{stem}_no_cache.onnx` export. B3-B (Rust Option B
-consumption/wiring) and B4 (Rust sequential parity) remain pending. Vocos, the
-speaker path and the conversion pipeline are not invoked. The synthetic
-reference and source signals are generated fixtures, not a real person's voice.
+This validates the upstream **Python** streaming DiT cache path, the B2-B ONNX
+cache graphs against that runtime in Python, the B3-B Rust Option B wiring
+against recorded streaming fixtures, and the B4 full cached Rust-vs-Python
+sequential parity for both presets (8 windows + seeded 4000-boundary probe).
+`crates/exvc1-decoder/tests/dit_parity.rs` still exercises the
+`{stem}_no_cache.onnx` export while `crates/exvc1-decoder/tests/dit_cache.rs`
+covers the v2 graph and `b4_parity_tests.rs` covers live sequential parity.
+Vocos, the speaker-encoder waveform route (the 256-float embedding is supplied
+by the caller; GTM projection is now Rust) and the full conversion pipeline are
+not invoked. The synthetic reference and source signals are generated fixtures,
+not a real person's voice. No organic 4000-frame ONNX stream was run. Only ONNX
+Runtime CPU was validated. No real-time, latency, memory or benchmark claim is
+made.
 
 One correction to the plan's closing note: this machine has `cargo 1.99.1` and
 `rustc 1.99.1`, so B3 is not blocked here. That statement in

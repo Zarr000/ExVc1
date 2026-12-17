@@ -7,4 +7,8 @@ rust-version.workspace = true
 [dependencies]
 ndarray.workspace = true
 ort.workspace = true
+safetensors.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

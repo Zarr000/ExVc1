@@ -169,6 +169,26 @@ Counts:
 - 120 ms: 15 normal windows plus 1 EOF window; exact replay matches all 16 recorded
   conditions (32 recorded ODE-step rows).
 
+B3-B cached-path additions (2026-12-16, separate `VcSession::load_cached` API;
+the no-cache results above are unchanged):
+
+| Check | 40 ms | 120 ms | Tolerance |
+| --- | --- | --- | --- |
+| Cached `VcSession` 6-window emitted mel, max abs | `1.2796e-6` | `1.6838e-6` | `1e-5` |
+| Cached `DitOde` 8-window final x vs recorded upstream, max abs | `1.4305e-6` | `1.8775e-6` | `1e-5` |
+| Cached GTM K/V projection, max abs (K / V) | `1.1921e-6` / `1.3113e-6` | `1.0729e-6` / `1.6689e-6` | `1e-5` |
+
+These B3-B rows compare against the recorded `streaming_v1` fixtures. B4
+(2026-12-17) now adds the live Python-vs-Rust full cached-path sequential parity
+gate: an independent upstream Python reference was generated for both presets
+(8 windows plus a seeded 4000-boundary probe over a real re-run prefix), and the
+Rust cached path passed 1,624 comparisons with 0 failures. Worst max abs is
+`9.059906e-6` (40 ms) / `1.287460e-5` (120 ms) under the documented cached
+cross-framework tolerance `1e-4`; offsets, frames, caps, noise cache,
+post-step == eval-2 cache, and reset state are exact. See
+`docs/M5_B_DIT_KV_INSTRUMENTATION.md` for methodology, per-layer results, and
+limitations (seeded reset probe, CPU ORT only, synthetic tensors).
+
 The raw-WAV comparison is Rust-versus-recorded-PyTorch, not a live Python run. Its
 error is dominated by the existing fbank and ASR parity limits; BN interpolation
 itself is exact on recorded `bn_up` fixtures.
@@ -183,10 +203,14 @@ silently padding them.
 - **WavLM/ECAPA speaker encoding**: the caller supplies the 256-float embedding.
 - **Vocoder**: no Vocos call and no waveform output.
 - **Audio capture/playback, WASAPI, resampling**: no device or file I/O layer.
-- **KV cache**: the repository has a 40 ms cache-bearing ONNX graph, but no Rust
-  loader or cache-state contract. `DitOde` runs the no-cache graph. The first condition
-  window matches upstream because upstream's `pre_kv_cache` is `None`; later windows
-  are not upstream-equivalent because upstream advances its KV cache.
+- **KV cache**: the default `VcSession::load` / `DitOde::load` path still runs the
+  no-cache graph; its later windows are not upstream-equivalent because upstream
+  advances its KV cache. The separate B3-B `VcSession::load_cached` path (added
+  2026-12-16) uses the v2 cache graphs and per-session `KvCache`/GTM state; B4
+  (2026-12-17) validated this cached path against a live independent Python
+  reference for both presets under the documented cross-framework tolerance. It
+  is a seeded reset probe, not an organic 4000-frame stream; see
+  `docs/M5_B_DIT_KV_INSTRUMENTATION.md`.
 - **Full streaming orchestration**: chunk sizes are caller-defined; no clock, jitter
   buffer, overlap-add, or realtime scheduling is provided.
 - **Performance**: no RTF, latency, memory, low-end, or 4 GB claim is made. The tests
@@ -211,6 +235,14 @@ Measured at the R1 integration closeout:
 - Fixture registry: `registry matches disk`.
 - Python reference tooling: 24 tests passed.
 - Upstream contract check: `CONTRACT: OK`.
+
+B4 closeout verification (2026-12-17): `cargo test --locked --workspace`
+125 passed, 0 failed; Clippy clean; changed files rustfmt-clean (the repo-wide
+`cargo fmt --all -- --check` still reports only the pre-existing unrelated
+blank-line diff in `crates/exvc1-asr/tests/asr_state.rs:391`); fixture registry
+matches disk; Python `tests/reference/test_dit_cache_streaming.py` 7 passed,
+`scripts/reference/tests` 24 passed; B4 report PASS (1,624 comparisons,
+0 failures).
 
 ## Files
 

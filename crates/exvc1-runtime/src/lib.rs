@@ -2,8 +2,8 @@ use exvc1_asr::{AsrError, AsrPreset, AsrSession, AsrState, BnInterpolationError,
 use exvc1_audio::fbank::NUM_MEL_BINS;
 use exvc1_audio::{AudioError, FbankStream};
 use exvc1_decoder::{
-    BnBuffer, BnBufferError, DecoderError, DitOde, DitPreset, BN_DIM, BN_UP_FRAMES,
-    MAX_COND_WINDOWS_PER_CHUNK,
+    BnBuffer, BnBufferError, DecoderError, DitOde, DitPreset, GtmWeights, KvCache, BN_DIM,
+    BN_UP_FRAMES, MAX_COND_WINDOWS_PER_CHUNK,
 };
 use std::path::Path;
 
@@ -22,6 +22,15 @@ pub const fn dit_graph_file(preset: DitPreset) -> &'static str {
     match preset {
         DitPreset::Ms40 => "dit_40ms_no_cache.onnx",
         DitPreset::Ms120 => "dit_120ms_no_cache.onnx",
+    }
+}
+
+/// B2-B cache-aware streaming graph. Kept separate from the no-cache graphs;
+/// loaders never fall back to the legacy static `dit_40ms_cache.onnx`.
+pub const fn dit_cached_graph_file(preset: DitPreset) -> &'static str {
+    match preset {
+        DitPreset::Ms40 => "dit_40ms_cache_v2.onnx",
+        DitPreset::Ms120 => "dit_120ms_cache_v2.onnx",
     }
 }
 
@@ -149,6 +158,52 @@ impl VcSession {
             environment,
         )?;
 
+        Self::from_parts(preset, asr_preset, asr, dit, speaker)
+    }
+
+    /// Load the B3-B streaming cache path: the B2-B cache v2 graph plus the
+    /// speaker's precomputed GTM K/V from the manifest-pinned checkpoint.
+    ///
+    /// The GTM projection runs once at load time and the per-session `KvCache`
+    /// lives inside `DitOde`; no cache or GTM state is shared between sessions.
+    /// The checkpoint is passed explicitly so this path never guesses an asset
+    /// location and fails instead of falling back to the legacy static graph.
+    pub fn load_cached(
+        onnx_dir: &Path,
+        checkpoint: &Path,
+        preset: DitPreset,
+        speaker: &[f32],
+    ) -> Result<Self, VcError> {
+        if speaker.len() != SPEAKER_DIM {
+            return Err(VcError::InvalidSpeakerLength { got: speaker.len() });
+        }
+
+        let environment = exvc1_asr::ort_environment()?;
+        let asr_preset = asr_preset_for(preset);
+        let asr = AsrSession::load_with_environment(
+            &onnx_dir.join(asr_preset.graph_file()),
+            asr_preset,
+            environment,
+        )?;
+        let gtm = GtmWeights::load(checkpoint)?.infer(speaker)?;
+        let dit = DitOde::load_cached_with_environment(
+            &onnx_dir.join(dit_cached_graph_file(preset)),
+            preset,
+            &gtm.k,
+            &gtm.v,
+            environment,
+        )?;
+
+        Self::from_parts(preset, asr_preset, asr, dit, speaker)
+    }
+
+    fn from_parts(
+        preset: DitPreset,
+        asr_preset: AsrPreset,
+        asr: AsrSession,
+        dit: DitOde,
+        speaker: &[f32],
+    ) -> Result<Self, VcError> {
         Ok(Self {
             preset,
             asr_preset,
@@ -194,6 +249,14 @@ impl VcSession {
 
     pub fn dit_has_noise_cache(&self) -> bool {
         self.dit.has_noise_cache()
+    }
+
+    pub fn dit_kv_cache(&self) -> &KvCache {
+        self.dit.kv_cache()
+    }
+
+    pub fn dit_uses_kv_cache(&self) -> bool {
+        self.dit.uses_kv_cache()
     }
 
     pub fn fbank_pending_samples(&self) -> usize {
@@ -346,6 +409,14 @@ mod tests {
         assert_eq!(asr_preset_for(DitPreset::Ms120), AsrPreset::Ms160);
         assert_eq!(dit_graph_file(DitPreset::Ms40), "dit_40ms_no_cache.onnx");
         assert_eq!(dit_graph_file(DitPreset::Ms120), "dit_120ms_no_cache.onnx");
+        assert_eq!(
+            dit_cached_graph_file(DitPreset::Ms40),
+            "dit_40ms_cache_v2.onnx"
+        );
+        assert_eq!(
+            dit_cached_graph_file(DitPreset::Ms120),
+            "dit_120ms_cache_v2.onnx"
+        );
     }
 
     #[test]

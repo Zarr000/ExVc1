@@ -1,6 +1,8 @@
 use exvc1::{asr_preset_for, ConditionWindow, VcError, VcSession, SAMPLE_CHUNK};
 use exvc1_asr::{AsrPreset, BN_FRAME_WIDTH};
-use exvc1_decoder::{BnBuffer, DitPreset, BN_DIM, BN_UP_FRAMES, MAX_COND_WINDOWS_PER_CHUNK};
+use exvc1_decoder::{
+    caps, BnBuffer, DitPreset, BN_DIM, BN_UP_FRAMES, KV_DEPTH, MAX_COND_WINDOWS_PER_CHUNK,
+};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -97,6 +99,26 @@ fn load_session(preset: DitPreset) -> VcSession {
     VcSession::load(&onnx_dir(), preset, &speaker_embedding(preset)).expect("load session")
 }
 
+fn checkpoint_path(preset: DitPreset) -> PathBuf {
+    let stem = match preset {
+        DitPreset::Ms40 => "40ms",
+        DitPreset::Ms120 => "120ms",
+    };
+    workspace_root().join(format!(
+        "assets/upstream-models/meanvc2_{stem}_40ms.safetensors"
+    ))
+}
+
+fn load_cached_session(preset: DitPreset) -> VcSession {
+    VcSession::load_cached(
+        &onnx_dir(),
+        &checkpoint_path(preset),
+        preset,
+        &speaker_embedding(preset),
+    )
+    .expect("load cached session")
+}
+
 fn read_scaled_fixture() -> Vec<f32> {
     let path = workspace_root().join("tests/fixtures/synthetic_source.wav");
     let mut reader = hound::WavReader::open(&path).expect("open fixture");
@@ -168,7 +190,6 @@ fn first_dit_step(
         .vc_step(&windows[0], &noise[..frame * 80])
         .expect("first DiT step")
 }
-
 
 #[test]
 fn recorded_bn_up_replays_to_exact_conditions() {
@@ -335,7 +356,6 @@ fn ms120_raw_pipeline_matches_conditions_and_dit() {
     ));
     assert_eq!(session.dit_offset(), 12);
 }
-
 
 #[test]
 fn empty_chunk_does_not_drain_a_ready_buffer() {
@@ -525,7 +545,6 @@ fn independent_sessions_do_not_share_state() {
     assert_eq!(second_windows.len(), 7);
 }
 
-
 #[test]
 fn failure_after_consumption_does_not_roll_back_the_buffer() {
     let _guard = serial();
@@ -624,4 +643,141 @@ fn invalid_speaker_length_is_rejected_before_model_loading() {
         .err()
         .expect("255-float speaker embedding must be rejected");
     assert!(matches!(error, VcError::InvalidSpeakerLength { got: 255 }));
+
+    let error = VcSession::load_cached(
+        &onnx_dir(),
+        &checkpoint_path(DitPreset::Ms40),
+        DitPreset::Ms40,
+        &[0.0; 255],
+    )
+    .err()
+    .expect("cached loader must reject a 255-float speaker embedding too");
+    assert!(matches!(error, VcError::InvalidSpeakerLength { got: 255 }));
+}
+
+#[test]
+fn cached_streaming_replay_matches_recorded_mel_and_advances_cache() {
+    let _guard = serial();
+    const WINDOWS: usize = 6;
+
+    for preset in [DitPreset::Ms40, DitPreset::Ms120] {
+        let dir = run_dir(preset);
+        let (cond_shape, golden_cond) = read_npy_f32(&dir.join("dit").join("cond.npy"));
+        let frames = preset.cond_frames();
+        let chunk = preset.chunk_size();
+        assert_eq!(cond_shape[1..], [1, frames, 256]);
+
+        let (noise_shape, noise) = read_npy_f32(&dir.join("noise.npy"));
+        assert_eq!(noise_shape[1..], [frames, 80]);
+        assert!(noise_shape[0] >= WINDOWS);
+
+        let mut session = load_cached_session(preset);
+        assert!(session.dit_uses_kv_cache());
+        assert_eq!(session.preset(), preset);
+        assert_eq!(session.dit_offset(), 0);
+        assert!(!session.dit_has_noise_cache());
+        assert_eq!(session.dit_kv_cache().offset(), 0);
+        for layer in 0..KV_DEPTH {
+            assert_eq!(session.dit_kv_cache().layer(layer).frames(), 0);
+        }
+
+        let mut worst = 0.0_f32;
+        for window in 0..WINDOWS {
+            let cond =
+                ConditionWindow::new(preset, cond_row(&golden_cond, 2 * window, frames).to_vec())
+                    .expect("condition window");
+            let start = window * frames * 80;
+            let x = session
+                .vc_step(&cond, &noise[start..start + frames * 80])
+                .expect("cached vc step");
+
+            let (mel_shape, golden_mel) =
+                read_npy_f32(&dir.join("mel").join(format!("chunk_{window:04}.npy")));
+            assert_eq!(mel_shape, vec![1, 80, chunk]);
+            let expected = expected_mel_from_cond_frame(&golden_mel, frames, chunk);
+            let emitted = chunk * 80;
+            let error = max_abs(&x[..emitted], &expected[..emitted]);
+            println!("{preset:?} cached VcSession window {window}: mel max_abs={error:.4e}");
+            worst = worst.max(error);
+            assert!(
+                error <= DIT_MEL_TOL,
+                "{preset:?} window {window}: {error:.4e} > {DIT_MEL_TOL:.1e}"
+            );
+
+            assert_eq!(session.dit_offset(), (window + 1) as i64 * chunk as i64);
+            assert!(session.dit_has_noise_cache());
+            assert_eq!(session.dit_kv_cache().offset(), session.dit_offset());
+            let expected_frames = ((window + 1) * chunk).min(caps(preset)[0]);
+            for layer in 0..KV_DEPTH {
+                assert_eq!(
+                    session.dit_kv_cache().layer(layer).frames(),
+                    ((window + 1) * chunk).min(caps(preset)[layer]),
+                    "{preset:?} layer {layer}"
+                );
+            }
+            assert_eq!(session.dit_kv_cache().layer(0).frames(), expected_frames);
+        }
+        println!("{preset:?} cached VcSession worst mel max_abs={worst:.4e}");
+    }
+}
+
+#[test]
+fn cached_session_reset_and_sessions_are_isolated() {
+    let _guard = serial();
+    for preset in [DitPreset::Ms40, DitPreset::Ms120] {
+        let dir = run_dir(preset);
+        let frames = preset.cond_frames();
+        let chunk = preset.chunk_size();
+        let (cond_shape, golden_cond) = read_npy_f32(&dir.join("dit").join("cond.npy"));
+        assert_eq!(cond_shape[1..], [1, frames, 256]);
+        let (noise_shape, noise) = read_npy_f32(&dir.join("noise.npy"));
+        assert_eq!(noise_shape[1..], [frames, 80]);
+        assert!(noise_shape[0] >= 2);
+
+        let window0 =
+            ConditionWindow::new(preset, cond_row(&golden_cond, 0, frames).to_vec()).unwrap();
+        let window1 =
+            ConditionWindow::new(preset, cond_row(&golden_cond, 2, frames).to_vec()).unwrap();
+        let noise0 = &noise[..frames * 80];
+        let noise1 = &noise[frames * 80..2 * frames * 80];
+
+        let mut first = load_cached_session(preset);
+        let mut second = load_cached_session(preset);
+        let first_out = first.vc_step(&window0, noise0).unwrap();
+        assert_eq!(first.dit_offset(), chunk as i64);
+        assert_eq!(first.dit_kv_cache().layer(0).frames(), chunk);
+
+        // The second session is cold: no offset, K/V, or noise state leaked.
+        assert_eq!(second.dit_offset(), 0);
+        assert_eq!(second.dit_kv_cache().offset(), 0);
+        assert!(!second.dit_has_noise_cache());
+        for layer in 0..KV_DEPTH {
+            assert_eq!(second.dit_kv_cache().layer(layer).frames(), 0);
+        }
+
+        let second_out = second.vc_step(&window0, noise0).unwrap();
+        assert_eq!(first_out, second_out);
+
+        // Advancing the second session does not advance the first.
+        let _ = second.vc_step(&window1, noise1).unwrap();
+        assert_eq!(second.dit_offset(), 2 * chunk as i64);
+        assert_eq!(first.dit_offset(), chunk as i64);
+        assert_eq!(first.dit_kv_cache().layer(0).frames(), chunk);
+
+        // Reset clears K/V, offset, and noise state together; replaying the
+        // first window from cold reproduces the original output.
+        let first_revision = first.dit_kv_cache().revision();
+        first.reset();
+        assert!(first.dit_uses_kv_cache());
+        assert_eq!(first.dit_offset(), 0);
+        assert_eq!(first.dit_kv_cache().offset(), 0);
+        assert!(first.dit_kv_cache().revision() > first_revision);
+        assert!(!first.dit_has_noise_cache());
+        for layer in 0..KV_DEPTH {
+            assert_eq!(first.dit_kv_cache().layer(layer).frames(), 0);
+        }
+        let replayed = first.vc_step(&window0, noise0).unwrap();
+        assert_eq!(replayed, first_out);
+        assert_eq!(first.dit_offset(), chunk as i64);
+    }
 }

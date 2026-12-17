@@ -156,6 +156,41 @@ impl FreshKv {
     }
 }
 
+/// Complete post-step K/V cache returned by a cache-aware graph (Option B).
+///
+/// Unlike [`FreshKv`], these tensors already contain the concatenated,
+/// future-trimmed, and per-layer capped history produced by the ONNX graph.
+/// Layers can have different lengths once the per-layer caps saturate, so the
+/// frame count is per layer. Rust stores these tensors without trimming,
+/// capping, or rotating them again.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PostStepKv {
+    pub k: [Vec<f32>; KV_DEPTH],
+    pub v: [Vec<f32>; KV_DEPTH],
+    pub frames: [usize; KV_DEPTH],
+}
+
+impl PostStepKv {
+    /// Build from the graph's four K and four V outputs, validating layer
+    /// count and `[heads, frames, dim_head]` divisibility per layer.
+    pub fn from_layers(k: Vec<Vec<f32>>, v: Vec<Vec<f32>>) -> Result<Self, CacheError> {
+        if k.len() != KV_DEPTH || v.len() != KV_DEPTH {
+            return Err(CacheError::LayerCount);
+        }
+        let unit = KV_HEADS * KV_DIM_HEAD;
+        let mut frames = [0usize; KV_DEPTH];
+        for layer in 0..KV_DEPTH {
+            if k[layer].len() % unit != 0 || v[layer].len() != k[layer].len() {
+                return Err(CacheError::FreshSize);
+            }
+            frames[layer] = k[layer].len() / unit;
+        }
+        let k: [Vec<f32>; KV_DEPTH] = k.try_into().map_err(|_| CacheError::LayerCount)?;
+        let v: [Vec<f32>; KV_DEPTH] = v.try_into().map_err(|_| CacheError::LayerCount)?;
+        Ok(Self { k, v, frames })
+    }
+}
+
 /// An immutable pre-step view of the cache, including the offset and the
 /// revision that were current when the step began.
 ///
@@ -275,6 +310,9 @@ pub enum CacheError {
     /// The snapshot is not the cache's current pre-step state (a reset or a
     /// commit happened after it was taken).
     StaleSnapshot,
+    /// A post-step graph cache did not preserve the retained suffix of the
+    /// pre-step snapshot bitwise.
+    TransportMismatch,
 }
 
 impl std::fmt::Display for CacheError {
@@ -286,6 +324,12 @@ impl std::fmt::Display for CacheError {
             Self::NonFinite => write!(f, "fresh K/V contains NaN or infinity"),
             Self::PresetMismatch => write!(f, "step snapshot preset != cache preset"),
             Self::StaleSnapshot => write!(f, "step snapshot is not the current pre-step state"),
+            Self::TransportMismatch => {
+                write!(
+                    f,
+                    "post-step cache did not preserve the snapshot suffix bitwise"
+                )
+            }
         }
     }
 }
@@ -470,11 +514,7 @@ impl KvCache {
     ///
     /// Implements the measured transition as two separate steps:
     /// `concat(cached, fresh)[:, :, :-block_size, :][:, :, -cap:, :]`.
-    pub fn commit_final_eval(
-        &mut self,
-        step: StepState,
-        fresh: &FreshKv,
-    ) -> Result<(), CacheError> {
+    fn validate_step(&self, step: &StepState) -> Result<(), CacheError> {
         if step.snapshot.preset != self.preset {
             return Err(CacheError::PresetMismatch);
         }
@@ -484,6 +524,15 @@ impl KvCache {
         if step.snapshot.layers != self.layers {
             return Err(CacheError::StaleSnapshot);
         }
+        Ok(())
+    }
+
+    pub fn commit_final_eval(
+        &mut self,
+        step: StepState,
+        fresh: &FreshKv,
+    ) -> Result<(), CacheError> {
+        self.validate_step(&step)?;
         if fresh.frames != self.preset.cond_frames() {
             return Err(CacheError::FreshLength);
         }
@@ -522,6 +571,76 @@ impl KvCache {
         Ok(())
     }
 
+    /// Commit the **final** ODE evaluation's complete post-step graph cache.
+    ///
+    /// This is the Option B path: the graph already performed cache
+    /// concatenation, future trimming, per-layer capping, masking, and RoPE.
+    /// Rust validates the returned tensors and stores them directly -- it does
+    /// **not** call [`next_layer`] or otherwise trim/re-cap them a second time.
+    ///
+    /// Validation rejects a stale snapshot, a preset mismatch, a per-layer
+    /// length that differs from the graph's expected post-step length or
+    /// exceeds the preset cap, malformed/non-finite tensors, and any post-step
+    /// cache whose retained snapshot suffix does not match bitwise.
+    pub fn commit_final_post_step(
+        &mut self,
+        step: StepState,
+        post: &PostStepKv,
+    ) -> Result<(), CacheError> {
+        self.validate_step(&step)?;
+        let cond = self.preset.cond_frames();
+        let block = self.preset.block_size();
+        let caps = caps(self.preset);
+        let unit = KV_HEADS * KV_DIM_HEAD;
+
+        let mut layers = Vec::with_capacity(KV_DEPTH);
+        for (layer, &cap) in caps.iter().enumerate() {
+            let cached_frames = step.snapshot.layers[layer].frames();
+            let trimmed = cached_frames + cond - block;
+            let expected_frames = trimmed.min(cap);
+            let frames = post.frames[layer];
+            if frames != expected_frames || frames > cap {
+                return Err(CacheError::FreshLength);
+            }
+            let want = unit * frames;
+            if post.k[layer].len() != want || post.v[layer].len() != want {
+                return Err(CacheError::FreshSize);
+            }
+            if post.k[layer]
+                .iter()
+                .chain(&post.v[layer])
+                .any(|value| !value.is_finite())
+            {
+                return Err(CacheError::NonFinite);
+            }
+
+            // Retained prefix invariant: R = min(L, max(0, O - (cond - block))).
+            let retained = cached_frames.min(frames.saturating_sub(cond - block));
+            let snapshot = &step.snapshot.layers[layer];
+            for head in 0..KV_HEADS {
+                let out_start = head * frames * KV_DIM_HEAD;
+                let out_end = out_start + retained * KV_DIM_HEAD;
+                let snap_start = (head * cached_frames + cached_frames - retained) * KV_DIM_HEAD;
+                let snap_end = (head * cached_frames + cached_frames) * KV_DIM_HEAD;
+                if post.k[layer][out_start..out_end] != snapshot.k()[snap_start..snap_end]
+                    || post.v[layer][out_start..out_end] != snapshot.v()[snap_start..snap_end]
+                {
+                    return Err(CacheError::TransportMismatch);
+                }
+            }
+
+            layers.push(LayerCache {
+                k: post.k[layer].clone(),
+                v: post.v[layer].clone(),
+                frames,
+            });
+        }
+
+        self.layers = layers.try_into().map_err(|_| CacheError::LayerCount)?;
+        self.bump_revision();
+        Ok(())
+    }
+
     /// Commit a completed two-evaluation ODE window.
     ///
     /// Upstream runs exactly two evaluations per window (`run_rt.py:249`) and
@@ -539,15 +658,37 @@ impl KvCache {
     /// cache.advance_offset();
     /// ```
     ///
-    /// The graph owns trimming, capping, masking, and RoPE (B2 Option B); this
-    /// cache owns snapshotting, evaluation selection, reset/offset progression,
-    /// and validated storage.
-    pub fn commit_ode_step(
+    /// The graph owns trimming, capping, masking, and RoPE (B2 Option B) and
+    /// returns [`PostStepKv`]; fresh-K/V callers use [`FreshKv`]. This cache owns
+    /// snapshotting, evaluation selection, reset/offset progression, and
+    /// validated storage.
+    pub fn commit_ode_step<E: OdeKvEvaluation>(
         &mut self,
         step: StepState,
-        evals: &[FreshKv; 2],
+        evals: &[E; 2],
     ) -> Result<(), CacheError> {
-        self.commit_final_eval(step, &evals[1])
+        evals[1].commit_to(self, step)
+    }
+}
+
+/// One ODE evaluation's K/V output that can be committed to [`KvCache`].
+///
+/// Implemented for raw fresh K/V ([`FreshKv`], which the state machine trims
+/// and caps) and for complete graph post-step caches ([`PostStepKv`], which the
+/// graph already trimmed and capped).
+pub trait OdeKvEvaluation {
+    fn commit_to(&self, cache: &mut KvCache, step: StepState) -> Result<(), CacheError>;
+}
+
+impl OdeKvEvaluation for FreshKv {
+    fn commit_to(&self, cache: &mut KvCache, step: StepState) -> Result<(), CacheError> {
+        cache.commit_final_eval(step, self)
+    }
+}
+
+impl OdeKvEvaluation for PostStepKv {
+    fn commit_to(&self, cache: &mut KvCache, step: StepState) -> Result<(), CacheError> {
+        cache.commit_final_post_step(step, self)
     }
 }
 

@@ -393,8 +393,12 @@ class OnnxInspectTests(unittest.TestCase):
             self.assertEqual(missing["inputs_rust_expects_but_graph_lacks"], [])
 
     def test_rust_name_parser_on_real_sources(self):
+        # The decoder source now holds two explicit contracts: the original
+        # no-cache graph and the B2-B Option B cached v2 graph (GTM plus four
+        # KV pairs). The text parser reports the union of literal input names.
         expect = {"exvc1-asr": (["fb", "offset", "req", "att", "cnn"], ["bn", "att_out", "cnn_out"]),
-                  "exvc1-decoder": (["x", "t", "r", "cond", "spks", "offset"], ["velocity"]),
+                  "exvc1-decoder": (["x", "t", "r", "cond", "spks", "offset", "gtm_k", "gtm_v",
+                                     "k1", "v1", "k2", "v2", "k3", "v3", "k4", "v4"], ["velocity"]),
                   "exvc1-speaker": (["wavlm_features"], ["speaker_embedding"])}
         for crate, spec in inspect_onnx.RUST_CONSUMERS.items():
             parsed = inspect_onnx.parse_rust_io((_common.ROOT / spec["source"]).read_text(encoding="utf-8"))

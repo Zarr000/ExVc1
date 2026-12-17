@@ -120,6 +120,13 @@ Do not assume the current graph works for later chunks. Validate every cache len
 
 ### B3. Implement the Rust cache state
 
+**Implementation status (updated 2026-12-16):** the B3-A state machine and B3-B
+Option B Rust wiring (v2 graph consumption, GTM projection, cached `DitSession`/
+`DitOde`/`VcSession` paths, snapshot sharing, final-eval-only commit, offset/reset
+handling) are implemented and validated against the recorded `streaming_v1`
+fixtures for both presets. See `docs/M5_B_DIT_KV_INSTRUMENTATION.md`. B4 is
+complete (below).
+
 Represent four layer cache pairs independently. Validate shape, dtype, finite values, and maximum capacity. The Rust call protocol must:
 
 1. snapshot the persistent pre-step cache;
@@ -140,7 +147,21 @@ inference-side exporter. The 4,000-frame reset is exercised by a seeded probe
 the replayed fixtures top out at offset 204 (40 ms) and 180 (120 ms). Two
 independent 40 ms replays produced byte-identical output hashes, so the oracle is
 reproducible. The ONNX and Rust comparisons this gate also requires remain
-outstanding.
+outstanding. B3-B Rust wiring is now implemented and checked against the recorded
+streaming fixtures.
+
+**B4 implementation status (updated 2026-12-17): PASS.** Independent Python
+reference generation (`scripts/reference/b4_sequential_parity.py`, pinned
+upstream `run_rt.py`/`dit.py`/`modules.py`, seed `20261216`, 8 windows per
+preset plus a 4-window real prefix + 3-step seeded reset-boundary probe) was
+compared by the Rust harness `crates/exvc1-decoder/src/b4_parity_tests.rs`
+against the cached Rust path for both presets: 1,624 comparisons, 0 failures.
+Worst max abs is `9.059906e-6` (40 ms) / `1.287460e-5` (120 ms) under the
+documented cached cross-framework tolerance `1e-4`; structural offsets, frames,
+caps, noise cache, post-step == eval-2 cache, and reset-zero state are exact.
+No-cache regression, session isolation, transactional failure, and stale
+snapshot rejection pass. This is a seeded reset-boundary probe, not an organic
+4000-frame stream; see `docs/M5_B_DIT_KV_INSTRUMENTATION.md`.
 
 Capture a deterministic synthetic streaming run from Python for both presets. Compare `runtime/run_rt.py` and candidate ONNX/Rust at every chunk (do not use the inference-side exporter module as the sole Python oracle):
 

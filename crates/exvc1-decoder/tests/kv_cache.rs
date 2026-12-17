@@ -9,7 +9,7 @@
 //! the newest `cap` frames.
 
 use exvc1_decoder::{
-    caps, CacheError, DitPreset, FreshKv, KvCache, KV_DEPTH, KV_DIM_HEAD, KV_HEADS,
+    caps, CacheError, DitPreset, FreshKv, KvCache, PostStepKv, KV_DEPTH, KV_DIM_HEAD, KV_HEADS,
     RESET_THRESHOLD, T_P,
 };
 
@@ -794,6 +794,251 @@ fn repeated_execution_is_deterministic() {
             assert_eq!(left.layer(layer).k(), right.layer(layer).k());
             assert_eq!(left.layer(layer).v(), right.layer(layer).v());
         }
+    }
+}
+
+/// Build the Option B graph output for one evaluation from the independent
+/// downstream rule and the previous simulated frame ids.
+fn post_step_values(
+    preset: DitPreset,
+    expected: &[Vec<FrameId>; KV_DEPTH],
+    tag: u32,
+) -> PostStepKv {
+    let fresh = fresh_ids(preset, tag);
+    let caps = caps(preset);
+    let block = preset.block_size();
+    let mut k_layers = Vec::with_capacity(KV_DEPTH);
+    let mut v_layers = Vec::with_capacity(KV_DEPTH);
+    for layer in 0..KV_DEPTH {
+        let next = reference_next(&expected[layer], &fresh, block, caps[layer]);
+        let mut kl = Vec::with_capacity(next.len() * UNIT);
+        let mut vl = Vec::with_capacity(next.len() * UNIT);
+        for head in 0..KV_HEADS {
+            for id in &next {
+                for dim in 0..KV_DIM_HEAD {
+                    kl.push(value(id.tag, layer, head, id.frame, dim));
+                    vl.push(v_value(id.tag, layer, head, id.frame, dim));
+                }
+            }
+        }
+        k_layers.push(kl);
+        v_layers.push(vl);
+    }
+    PostStepKv::from_layers(k_layers, v_layers).expect("valid post-step cache")
+}
+
+fn post_step_ids(
+    preset: DitPreset,
+    expected: &[Vec<FrameId>; KV_DEPTH],
+    tag: u32,
+) -> [Vec<FrameId>; KV_DEPTH] {
+    let fresh = fresh_ids(preset, tag);
+    let caps = caps(preset);
+    let block = preset.block_size();
+    std::array::from_fn(|layer| reference_next(&expected[layer], &fresh, block, caps[layer]))
+}
+
+fn assert_post_cache_matches(cache: &KvCache, expected: &[Vec<FrameId>; KV_DEPTH]) {
+    assert_cache_matches(cache, expected);
+}
+
+#[test]
+fn post_step_commit_stores_graph_output_without_retrimming() {
+    for preset in [DitPreset::Ms40, DitPreset::Ms120] {
+        let mut cache = KvCache::new(preset);
+        let mut expected: [Vec<FrameId>; KV_DEPTH] = std::array::from_fn(|_| Vec::new());
+        let layer_caps = caps(preset);
+
+        for window in 0..8u32 {
+            let step = cache.begin_step();
+            assert_eq!(step.snapshot().frames(0), expected[0].len());
+            let post1 = post_step_values(preset, &expected, window * 2 + 1);
+            let next_expected = post_step_ids(preset, &expected, window * 2 + 2);
+            let post2 = post_step_values(preset, &expected, window * 2 + 2);
+            let evals = [post1, post2];
+
+            cache.commit_ode_step(step, &evals).unwrap();
+            expected = next_expected;
+            assert_post_cache_matches(&cache, &expected);
+            assert_eq!(cache.offset(), window as i64 * preset.chunk_size() as i64);
+            for layer in 0..KV_DEPTH {
+                assert_eq!(cache.layer(layer).frames(), expected[layer].len());
+                assert!(cache.layer(layer).frames() <= layer_caps[layer]);
+            }
+            cache.advance_offset();
+        }
+
+        assert_eq!(
+            [0, 1, 2, 3].map(|layer| cache.layer(layer).frames()),
+            layer_caps
+        );
+    }
+}
+
+#[test]
+fn post_step_rejects_malformed_or_reordered_outputs_without_mutation() {
+    let preset = DitPreset::Ms40;
+    let mut cache = KvCache::new(preset);
+    let step = cache.begin_step();
+    let mut expected: [Vec<FrameId>; KV_DEPTH] = std::array::from_fn(|_| Vec::new());
+    let first = post_step_values(preset, &expected, 1);
+    let second = post_step_values(preset, &expected, 2);
+    cache.commit_ode_step(step, &[first, second]).unwrap();
+    expected = post_step_ids(preset, &expected, 2);
+    cache.advance_offset();
+
+    let snapshot_cache = cache.clone();
+    let step = cache.begin_step();
+    let revision_before = cache.revision();
+    let baseline = post_step_values(preset, &expected, 3);
+
+    let mut wrong_length = baseline.clone();
+    wrong_length.frames[0] += 1;
+    wrong_length.k[0].extend(std::iter::repeat_n(0.0, UNIT));
+    wrong_length.v[0].extend(std::iter::repeat_n(0.0, UNIT));
+    assert_eq!(
+        cache.commit_final_post_step(step, &wrong_length),
+        Err(CacheError::FreshLength)
+    );
+    assert_eq!(cache.offset(), snapshot_cache.offset());
+    assert_eq!(cache.revision(), revision_before);
+    for layer in 0..KV_DEPTH {
+        assert_eq!(
+            cache.layer(layer).frames(),
+            snapshot_cache.layer(layer).frames()
+        );
+        assert_eq!(cache.layer(layer).k(), snapshot_cache.layer(layer).k());
+    }
+
+    let step = cache.begin_step();
+    let mut mismatch = baseline.clone();
+    mismatch.k[0][0] = 123456.0;
+    assert_eq!(
+        cache.commit_final_post_step(step, &mismatch),
+        Err(CacheError::TransportMismatch)
+    );
+    assert_eq!(cache.offset(), snapshot_cache.offset());
+    for layer in 0..KV_DEPTH {
+        assert_eq!(
+            cache.layer(layer).frames(),
+            snapshot_cache.layer(layer).frames()
+        );
+        assert_eq!(cache.layer(layer).k(), snapshot_cache.layer(layer).k());
+    }
+
+    let step = cache.begin_step();
+    let mut non_finite = baseline.clone();
+    non_finite.v[1][0] = f32::NAN;
+    assert_eq!(
+        cache.commit_final_post_step(step, &non_finite),
+        Err(CacheError::NonFinite)
+    );
+    assert_eq!(cache.offset(), snapshot_cache.offset());
+    assert_eq!(cache.layer(0).k(), snapshot_cache.layer(0).k());
+
+    // The untouched snapshot stack can still be committed through the fresh path.
+    let mut fresh_cache = KvCache::new(preset);
+    let step = fresh_cache.begin_step();
+    fresh_cache
+        .commit_final_eval(step, &fresh_values(preset, 7))
+        .unwrap();
+    assert_eq!(fresh_cache.layer(0).frames(), 4);
+
+    // A post-step tensor larger than the preset cap is rejected.
+    let mut oversized = baseline.clone();
+    for layer in 0..KV_DEPTH {
+        let frames = caps(preset)[layer] + 1;
+        oversized.frames[layer] = frames;
+        oversized.k[layer] = vec![0.0; UNIT * frames];
+        oversized.v[layer] = vec![0.0; UNIT * frames];
+    }
+    let step = cache.begin_step();
+    assert_eq!(
+        cache.commit_final_post_step(step, &oversized),
+        Err(CacheError::FreshLength)
+    );
+    assert_eq!(cache.offset(), snapshot_cache.offset());
+    for layer in 0..KV_DEPTH {
+        assert_eq!(
+            cache.layer(layer).frames(),
+            snapshot_cache.layer(layer).frames()
+        );
+        assert_eq!(cache.layer(layer).k(), snapshot_cache.layer(layer).k());
+    }
+}
+
+#[test]
+fn post_step_layer_count_and_divisibility_are_validated() {
+    let three = vec![vec![0.0f32; UNIT]; 3];
+    assert_eq!(
+        PostStepKv::from_layers(three.clone(), three),
+        Err(CacheError::LayerCount)
+    );
+    let four = vec![vec![0.0f32; UNIT]; 4];
+    assert_eq!(
+        PostStepKv::from_layers(four.clone(), vec![vec![0.0f32; UNIT]; 5]),
+        Err(CacheError::LayerCount)
+    );
+    let mut ragged = four.clone();
+    ragged[2].push(0.0);
+    assert_eq!(
+        PostStepKv::from_layers(ragged, four.clone()),
+        Err(CacheError::FreshSize)
+    );
+    let mut wrong_v = four.clone();
+    wrong_v[3].pop();
+    assert_eq!(
+        PostStepKv::from_layers(four, wrong_v),
+        Err(CacheError::FreshSize)
+    );
+}
+
+#[test]
+fn post_step_reset_boundary_keeps_cache_and_offset_synchronized() {
+    for preset in [DitPreset::Ms40, DitPreset::Ms120] {
+        let mut cache = KvCache::new(preset);
+        let mut expected: [Vec<FrameId>; KV_DEPTH] = std::array::from_fn(|_| Vec::new());
+        let chunk = preset.chunk_size() as i64;
+
+        // One committed window, then walk the offset to 3996 like the
+        // state-machine reset test.
+        let step = cache.begin_step();
+        let post = post_step_values(preset, &expected, 1);
+        expected = post_step_ids(preset, &expected, 1);
+        cache.commit_ode_step(step, &[post.clone(), post]).unwrap();
+        cache.advance_offset();
+        while cache.offset() < 3996 {
+            cache.advance_offset();
+        }
+        assert_eq!(cache.offset(), 3996);
+
+        let pre_reset_frames = [0, 1, 2, 3].map(|l| cache.layer(l).frames());
+        let step = cache.begin_step();
+        assert_eq!(step.snapshot().offset(), 3996);
+        let post = post_step_values(preset, &expected, 2);
+        expected = post_step_ids(preset, &expected, 2);
+        cache.commit_ode_step(step, &[post.clone(), post]).unwrap();
+        cache.advance_offset();
+        assert_eq!(cache.offset(), 3996 + chunk);
+        assert_eq!(
+            cache.layer(0).frames(),
+            pre_reset_frames[0] + preset.chunk_size()
+        );
+        assert_eq!(cache.layer(2).frames(), caps(preset)[2]);
+
+        // Next begin_step resets K/V and offset together before snapshotting.
+        let step = cache.begin_step();
+        assert_eq!(step.snapshot().offset(), 0);
+        for layer in 0..KV_DEPTH {
+            assert_eq!(step.snapshot().frames(layer), 0);
+            assert!(step.snapshot().layer(layer).k().is_empty());
+        }
+        let cold_expected: [Vec<FrameId>; KV_DEPTH] = std::array::from_fn(|_| Vec::new());
+        let post = post_step_values(preset, &cold_expected, 3);
+        let next = post_step_ids(preset, &cold_expected, 3);
+        cache.commit_ode_step(step, &[post.clone(), post]).unwrap();
+        assert_post_cache_matches(&cache, &next);
+        assert_eq!(cache.offset(), 0);
     }
 }
 
