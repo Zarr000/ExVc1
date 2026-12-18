@@ -1,5 +1,35 @@
 # Development Log
 
+## 2026-12-17 M5-A2 WavLM-Large + ECAPA ONNX export (PASS, A2 only)
+
+- Added `scripts/export_wavlm_onnx.py` (manifest preflight, checkpoint/config
+  consistency, single-utterance wrapper around the actual upstream modules that
+  bypasses only S3PRL list-batching `aten::pad_sequence`, legacy TorchScript
+  export with dynamic sample/frame axes, no-overwrite guard, graph contract
+  inspection). Exported `assets/onnx/wavlm_ecapa_v1.onnx`: 1,296,383,814 bytes,
+  SHA-256 `806b1c568a08c6fe927572779c33f9381bb2d434350d96c21ed27b76a4055dcc`,
+  opset 17 / IR 8, 5,716 nodes, standard ops only, no external tensor data,
+  `onnx.checker` PASS. Pinned in `assets/manifest.json` as
+  `wavlm_ecapa_v1_onnx`.
+- Added `scripts/validate_wavlm_onnx.py` (separate reference and ORT stages;
+  independent upstream `model(wav)` path with passive hidden-state hooks,
+  `_get_feat` aggregate, CPU ONNX Runtime session, structural/contract checks,
+  repeatability, per-output metrics). Result: PASS at 8,000 / 16,000 / 24,000
+  samples (24 / 49 / 74 frames), 27/27 outputs pass each length under
+  `atol=1e-4, rtol=1e-4` peak-relative gate; `wavlm_features` max abs
+  `2.899e-4`/`3.700e-4`/`3.471e-4` (relative `2.2e-6`/`2.9e-6`/`2.8e-6`),
+  `speaker_embedding` max abs `6.191e-6`/`4.984e-6`/`4.143e-6`, repeatability
+  bitwise exact at max abs `0.0`. Single-utterance `F.layer_norm` wrapper was
+  bitwise exact to upstream for all outputs; manual-norm lowering shows the
+  documented sub-ulp input sensitivity at `hidden_state_23`.
+- Added `tests/reference/test_wavlm_onnx_export.py` (8 focused tests: preflight
+  hashes/tamper, checkpoint-config consistency, signature/contract rejection,
+  fake-model dynamic export/parity/repeatability/no-overwrite, tensor metric
+  verdicts, manifest hash checks, repository manifest pin): 8 passed. Reports
+  remain Git-ignored under `reports/wavlm_onnx_v1/`; no upstream, existing ONNX
+  asset, or ECAPA behavior changed. A2 only; no Rust integration or complete
+  speaker inference claimed.
+
 ## 2026-12-17 M5-B B4 full Rust/Python sequential parity (PASS)
 
 - Added `scripts/reference/b4_sequential_parity.py`, an independent Python

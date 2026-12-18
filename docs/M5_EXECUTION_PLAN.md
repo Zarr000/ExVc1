@@ -52,7 +52,33 @@ The source's docstring incorrectly claims an L2-normalized output; its executabl
 
 ### A2. Export WavLM without the list-padding wrapper
 
-The current full speaker export script is blocked by `aten::pad_sequence` in the s3prl wrapper. A focused export investigation should bypass the list-of-waveforms batching wrapper for the single-reference inference case and call the WavLM model through a single `[B,T]` tensor path, while retaining the exact hidden-state hooks and weighted aggregation. This is a hypothesis to test, not a completed solution.
+**Implementation status (updated 2026-12-17): PASS (A2 only).**
+`scripts/export_wavlm_onnx.py` now exports the pinned upstream WavLM-Large +
+ECAPA modules through a single-utterance `[1, L]` wrapper that bypasses only
+the S3PRL list-padding wrapper (`pad_sequence`), keeping the 25 hidden states
+in upstream hook order, the learned weighted aggregate, and the raw `[1, 256]`
+ECAPA embedding. The versioned graph is
+`assets/onnx/wavlm_ecapa_v1.onnx` (1,296,383,814 bytes, SHA-256
+`806b1c568a08c6fe927572779c33f9381bb2d434350d96c21ed27b76a4055dcc`),
+pinned in `assets/manifest.json` as `wavlm_ecapa_v1_onnx`. It uses opset 17 /
+IR 8, standard ops only, dynamic sample and frame axes, no external tensor
+data, and passes `onnx.checker`. `scripts/validate_wavlm_onnx.py` compares the
+unmodified upstream PyTorch single-utterance path against CPU ONNX Runtime at
+8,000 / 16,000 / 24,000 samples (24 / 49 / 74 frames): all 27 outputs pass the
+scale-aware FP32 parity gate each length, repeatability is bitwise exact, and
+the documented contract outputs pass (`wavlm_features` peak-relative error
+<= 2.9e-6, `speaker_embedding` <= 1.6e-5; strict near-zero elementwise
+sensitivity is documented). Eight focused tests pass in
+`tests/reference/test_wavlm_onnx_export.py`. Details, full per-output metrics,
+and limitations: `docs/M5_A2_WAVLM_ONNX_EXPORT.md`. This remains A2 only: no
+Rust integration, complete speaker pipeline, A3/A4 parity, or waveform output
+is claimed.
+
+The previous full speaker export path was blocked by `aten::pad_sequence` in
+the s3prl wrapper. The A2 investigation bypassed the list-of-waveforms batching
+wrapper for the single-reference inference case and called the WavLM model
+through a single `[B,T]` tensor path, while retaining the exact hidden-state
+hooks and weighted aggregation.
 
 Required export checks:
 

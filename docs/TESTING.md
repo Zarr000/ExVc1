@@ -68,6 +68,36 @@ organic 4000-frame stream. Python reference unit tests:
 `tests/reference/test_dit_cache_streaming.py` (7 passed) and
 `scripts/reference/tests` (24 passed).
 
+## M5-A2 WavLM ONNX export validation
+
+Export (refuses to overwrite an existing graph) and validate the pinned
+WavLM-Large + ECAPA speaker graph. The reference and ORT stages run in separate
+child processes to avoid holding the 1.3 GB checkpoint and 1.3 GB ONNX graph at
+once:
+
+```powershell
+.venv\Scripts\python.exe scripts\export_wavlm_onnx.py --threads 4
+.venv\Scripts\python.exe scripts\validate_wavlm_onnx.py --stage reference --threads 4
+.venv\Scripts\python.exe scripts\validate_wavlm_onnx.py --stage ort --threads 4 --require-manifest
+.venv\Scripts\python.exe tests\reference\test_wavlm_onnx_export.py
+```
+
+At the 2026-12-17 A2 closeout: graph
+`assets/onnx/wavlm_ecapa_v1.onnx` (1,296,383,814 bytes, SHA-256
+`806b1c568a08c6fe927572779c33f9381bb2d434350d96c21ed27b76a4055dcc`), opset 17 /
+IR 8, standard ops only, dynamic `samples` and `frames`, no external data,
+`onnx.checker` PASS, manifest verification PASS. CPU ORT parity at 8,000 /
+16,000 / 24,000 samples (24 / 49 / 74 frames): 27/27 outputs pass at each
+length under the scale-aware FP32 gate (`atol=1e-4`, `rtol=1e-4`); aggregate
+`wavlm_features` max abs `2.899e-4`/`3.700e-4`/`3.471e-4`, embedding max abs
+`6.191e-6`/`4.984e-6`/`4.143e-6`, repeatability bitwise exact. WavLM is
+strongly sensitive to sub-ulp waveform-normalization rounding; strict
+elementwise near-zero counts are reported in the ignored
+`reports/wavlm_onnx_v1/validation_report.json`. The 8 focused tests in
+`tests/reference/test_wavlm_onnx_export.py` pass. Details:
+`docs/M5_A2_WAVLM_ONNX_EXPORT.md`. This is A2 only; no Rust integration or
+complete speaker inference is claimed.
+
 ## R1 integration tests
 
 `crates/exvc1-runtime/tests/r1_integration.rs` covers:

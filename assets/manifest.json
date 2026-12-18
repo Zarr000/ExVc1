@@ -79,6 +79,11 @@
       "filename": "../onnx/ecapa_only.onnx",
       "size": 33763609,
       "sha256": "4C8F80F5C77C7006BF0CB8D9172C9B25F827E4CDD4600CED3B01003AB0DCAA7A"
+    },
+    "wavlm_ecapa_v1_onnx": {
+      "filename": "../onnx/wavlm_ecapa_v1.onnx",
+      "size": 1296383814,
+      "sha256": "806B1C568A08C6FE927572779C33F9381BB2D434350D96C21ED27B76A4055DCC"
     }
   }
 }
